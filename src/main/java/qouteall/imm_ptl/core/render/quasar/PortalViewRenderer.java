@@ -1099,7 +1099,8 @@ public final class PortalViewRenderer {
     /**
      * Nether portals that aren't showing a live view this frame (farther than the live range, or no live slot) look
      * like the vanilla portal block: the animated swirl, full bright, one tile per block, fading out over the last
-     * 15% of the render distance (like fog). Each side of the frame is its own portal entity, so each draws only from
+     * 15% of the render distance (like fog). It writes depth (it is drawn before the translucent terrain pass, so
+     * without depth, water behind the portal was blended over its lower half). Each side of the frame is its own portal entity, so each draws only from
      * its front. One quad per portal; nothing is drawn for portals already pasted as a view.
      */
     private static void drawSwirls() throws Exception {
@@ -1141,7 +1142,7 @@ public final class PortalViewRenderer {
                     .build())
                 .withCull(false)
                 .withPolygonMode(PolygonMode.FILL)
-                .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
+                .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true))
                 .withColorTargetState(new ColorTargetState(
                     Optional.of(com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT), GpuFormat.RGBA8_UNORM,
                     ColorTargetState.WRITE_ALL))
