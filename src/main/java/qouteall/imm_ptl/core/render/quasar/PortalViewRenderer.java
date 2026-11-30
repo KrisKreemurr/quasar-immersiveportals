@@ -311,6 +311,7 @@ public final class PortalViewRenderer {
                 .withFragmentShader(Identifier.parse("immersive_portals:portal_composite"))
                 .withBindGroupLayout(BindGroupLayout.builder()
                     .withUniform("PortalColor", UniformType.COMBINED_IMAGE_SAMPLER)
+                    .withUniform("BlockAtlas", UniformType.COMBINED_IMAGE_SAMPLER)
                     .withUniform("PortalUniforms", UniformType.UNIFORM_BUFFER)
                     .build())
                 .withCull(false)
@@ -330,7 +331,7 @@ public final class PortalViewRenderer {
             putVec(vb, a); putVec(vb, b); putVec(vb, c);
             putVec(vb, a); putVec(vb, c); putVec(vb, d);
             vb.flip();
-            ByteBuffer ub = stack.calloc(208);
+            ByteBuffer ub = stack.calloc(256); // the block's full size (overlay unused: 0 = off)
             new Matrix4f(main.projectionMatrix).mul(main.viewRotationMatrix).get(0, ub);
             ub.putFloat(64, (float) w).putFloat(68, (float) h).putFloat(72, 0f).putFloat(76, alpha);
             ub.putFloat(80, -1f).putFloat(84, -1f).putFloat(88, 1f).putFloat(92, 1f);
@@ -343,6 +344,7 @@ public final class PortalViewRenderer {
                 mainColor, Optional.empty(), mainDepth, OptionalDouble.empty())) {
                 pass.setPipeline(RenderSystem.getCompiledPipeline(holdPipeline));
                 pass.setUniform("PortalColor", picture, sampler);
+                bindAtlas(pass);
                 pass.setUniform("PortalUniforms", uniforms);
                 pass.setVertexBuffer(0, vertices);
                 pass.draw(6, 1, 0, 0);
@@ -1000,7 +1002,7 @@ public final class PortalViewRenderer {
             putVec(vb, a); putVec(vb, b); putVec(vb, c);
             putVec(vb, a); putVec(vb, c); putVec(vb, d);
             vb.flip();
-            ByteBuffer ub = stack.calloc(208); // the block's full size (uPictureViewProj unused here)
+            ByteBuffer ub = stack.calloc(256); // the block's full size (uPictureViewProj unused here)
             Matrix4f viewProj = new Matrix4f(main.projectionMatrix).mul(main.viewRotationMatrix);
             viewProj.get(0, ub);
             ub.putFloat(64, (float) w);   // main screen size
@@ -1021,6 +1023,12 @@ public final class PortalViewRenderer {
                 .putFloat(124, (float) (portal.getWidth() / 2));
             ub.putFloat(128, (float) ph.x).putFloat(132, (float) ph.y).putFloat(136, (float) ph.z)
                 .putFloat(140, (float) (portal.getHeight() / 2));
+            // the block texture drawn over the view (nether portals: the vanilla swirl), see overlayFor
+            Overlay ov = overlayFor(portal);
+            if (ov != null) {
+                ub.putFloat(208, ov.u0).putFloat(212, ov.v0).putFloat(216, ov.u1).putFloat(220, ov.v1);
+                ub.putFloat(224, ov.opacity);
+            }
 
             GpuBufferSlice vertices = encoder.transientMemory().uploadGpu(vb, 16, GpuBuffer.USAGE_VERTEX);
             GpuBufferSlice uniforms = encoder.transientMemory().uploadGpu(ub, 256, GpuBuffer.USAGE_UNIFORM);
@@ -1029,6 +1037,7 @@ public final class PortalViewRenderer {
                 mainColor, Optional.empty(), mainDepth, OptionalDouble.empty())) {
                 pass.setPipeline(RenderSystem.getCompiledPipeline(compositePipeline));
                 pass.setUniform("PortalColor", t.colorView, sampler);
+                bindAtlas(pass);
                 pass.setUniform("PortalUniforms", uniforms);
                 pass.setVertexBuffer(0, vertices);
                 pass.draw(6, 1, 0, 0);
@@ -1061,6 +1070,40 @@ public final class PortalViewRenderer {
         return new Vec3(p.x / p.w, p.y / p.w, p.z / p.w);
     }
 
+    /**
+     * Quasar MC (user, 2026-11-30): the vanilla nether portal swirl drawn over a nether portal's view at half opacity
+     * (the original mod's overlay), animated with the block atlas. Other breakable portals use their own overlay block.
+     * Video Settings switch: {@link #overlayEnabled}.
+     */
+    public static volatile boolean overlayEnabled = true;
+
+    private record Overlay(float u0, float v0, float u1, float v1, float opacity) {}
+
+    private static Overlay overlayFor(Portal portal) {
+        if (!overlayEnabled || portal instanceof qouteall.imm_ptl.core.portal.Mirror) return null;
+        net.minecraft.world.level.block.state.BlockState state;
+        double opacity;
+        if (portal instanceof qouteall.imm_ptl.core.portal.nether_portal.NetherPortalEntity) {
+            state = net.minecraft.world.level.block.Blocks.NETHER_PORTAL.defaultBlockState();
+            opacity = 0.5;
+        }
+        else if (portal instanceof qouteall.imm_ptl.core.portal.nether_portal.BreakablePortalEntity bp
+                && bp.getActualOverlay() != null) {
+            state = bp.getActualOverlay().blockState();
+            opacity = bp.getActualOverlay().opacity();
+        }
+        else return null;
+        net.minecraft.client.renderer.texture.TextureAtlasSprite sprite = Minecraft.getInstance().getModelManager()
+            .getBlockStateModelSet().get(state).particleMaterial().sprite();
+        return new Overlay(sprite.getU0(), sprite.getV0(), sprite.getU1(), sprite.getV1(), (float) opacity);
+    }
+
+    private static void bindAtlas(RenderPass pass) {
+        net.minecraft.client.renderer.texture.AbstractTexture atlas = Minecraft.getInstance().getTextureManager()
+            .getTexture(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
+        pass.setUniform("BlockAtlas", atlas.getTextureView(), sampler);
+    }
+
     private static void putVec(ByteBuffer b, Vec3 v) {
         b.putFloat((float) v.x).putFloat((float) v.y).putFloat((float) v.z);
     }
@@ -1075,6 +1118,7 @@ public final class PortalViewRenderer {
             .withFragmentShader(Identifier.parse("immersive_portals:portal_composite"))
             .withBindGroupLayout(BindGroupLayout.builder()
                 .withUniform("PortalColor", UniformType.COMBINED_IMAGE_SAMPLER)
+                .withUniform("BlockAtlas", UniformType.COMBINED_IMAGE_SAMPLER)
                 .withUniform("PortalUniforms", UniformType.UNIFORM_BUFFER)
                 .build())
             .withCull(false)

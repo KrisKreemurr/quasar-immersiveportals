@@ -16,9 +16,12 @@ layout(std140) uniform PortalUniforms
     vec4 uAxisW;
     vec4 uAxisH;
     mat4 uPictureViewProj; // mode 3: projection * view rotation the picture was taken with
+    vec4 uOverlayUv; // the overlay block texture's rectangle in the block atlas (u0, v0, u1, v1)
+    vec4 uOverlay;   // x = overlay opacity (0 = none)
 };
 
 uniform sampler2D PortalColor;
+uniform sampler2D BlockAtlas;
 
 layout(location = 0) in vec3 vRay;
 
@@ -57,6 +60,21 @@ void main()
     if (uScreen.z > 0.5) {
         uv.x = 1.0 - uv.x; // mirror: the view was rendered unreflected
     }
+    vec3 color = texture(PortalColor, uv).rgb;
+    // the overlay block texture (nether portal swirl), one tile per block across the portal surface; only where this
+    // pixel is on the portal itself (surface mode, or a ray-test hit) - never over the whole-screen crossing modes
+    if (uOverlay.x > 0.0 && uOrigin.w < 1.5) {
+        vec3 n = cross(uAxisW.xyz, uAxisH.xyz);
+        float denom = dot(vRay, n);
+        if (abs(denom) >= 1e-7) {
+            vec3 p = vRay * (dot(uOrigin.xyz, n) / denom) - uOrigin.xyz;
+            vec2 b = vec2(dot(p, uAxisW.xyz) + uAxisW.w, dot(p, uAxisH.xyz) + uAxisH.w);
+            vec2 local = vec2(fract(b.x), 1.0 - fract(b.y));
+            vec2 auv = mix(uOverlayUv.xy, uOverlayUv.zw, local);
+            vec4 ov = textureLod(BlockAtlas, auv, 0.0);
+            color = mix(color, ov.rgb, ov.a * uOverlay.x);
+        }
+    }
     // w: opacity for the crossing hold's fade-out (0 = not set: opaque)
-    fragColor = vec4(texture(PortalColor, uv).rgb, uScreen.w > 0.0 ? uScreen.w : 1.0);
+    fragColor = vec4(color, uScreen.w > 0.0 ? uScreen.w : 1.0);
 }
