@@ -40,6 +40,10 @@ public final class PortalPlaceholderOutline {
             if (!(entity instanceof Portal portal) || entity.isRemoved()) {
                 continue;
             }
+            if (PortalViewRenderer.viewsActive && PortalViewRenderer.overlayEnabled
+                    && portal instanceof qouteall.imm_ptl.core.portal.nether_portal.NetherPortalEntity) {
+                continue; // drawn as the vanilla swirl instead
+            }
             if (PortalViewRenderer.drawnLastFrame.contains(portal.getId())) {
                 continue; // shown as a live view
             }

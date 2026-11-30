@@ -138,6 +138,7 @@ public final class PortalViewRenderer {
             }
             Field after = hook.getField("afterOpaque");
             after.set(null, (Runnable) PortalViewRenderer::renderAll);
+            viewsActive = true;
             LOGGER.info("[Quasar Portals] live portal views on (Quasar Meshelium found)");
         }
         catch (Throwable t) {
@@ -178,7 +179,17 @@ public final class PortalViewRenderer {
         }
         catch (Throwable t) {
             failed = true;
+            viewsActive = false;
             LOGGER.error("[Quasar Portals] portal view rendering failed; falling back to outlines", t);
+        }
+        if (!failed && overlayEnabled) {
+            try {
+                drawSwirls();
+            }
+            catch (Throwable t) {
+                overlayEnabled = false;
+                LOGGER.error("[Quasar Portals] portal swirls failed; switched off", t);
+            }
         }
         PortalEntities.endFrame();
         drawnLastFrame.clear();
@@ -1078,6 +1089,105 @@ public final class PortalViewRenderer {
     public static volatile boolean overlayEnabled = true;
 
     private record Overlay(float u0, float v0, float u1, float v1, float opacity) {}
+
+    /** live portal views are running (Quasar Meshelium's hook found and nothing failed): the outline stand-in skips
+     *  nether portals, which get the swirl instead */
+    public static volatile boolean viewsActive;
+
+    private static RenderPipeline swirlPipeline;
+
+    /**
+     * Nether portals that aren't showing a live view this frame (farther than the live range, or no live slot) look
+     * like the vanilla portal block: the animated swirl, full bright, one tile per block, fading out over the last
+     * 15% of the render distance (like fog). Each side of the frame is its own portal entity, so each draws only from
+     * its front. One quad per portal; nothing is drawn for portals already pasted as a view.
+     */
+    private static void drawSwirls() throws Exception {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        CameraRenderState main = (CameraRenderState) mainCameraMethod.invoke(null);
+        if (main == null || !main.initialized || main.pos == null || main.cullFrustum == null) return;
+        Vec3 cam = main.pos;
+        java.util.Set<Integer> pasted = new java.util.HashSet<>();
+        for (Composited c : compositedThisFrame) pasted.add(c.portal().getId());
+        double far = mc.options.getEffectiveRenderDistance() * 16.0;
+        List<Portal> todo = new ArrayList<>();
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (!(e instanceof qouteall.imm_ptl.core.portal.nether_portal.NetherPortalEntity portal) || e.isRemoved()) continue;
+            if (pasted.contains(portal.getId())) continue;
+            if (!portal.isInFrontOfPortal(cam)) continue;
+            double d = portal.getOriginPos().distanceTo(cam);
+            if (d > far || portal.getDistanceToNearestPointInPortal(cam) < 1.0) continue; // too far / crossing it
+            if (!main.cullFrustum.isVisible(portal.getBoundingBox().inflate(0.1))) continue;
+            todo.add(portal);
+        }
+        if (todo.isEmpty()) return;
+        Overlay ov = overlayFor(todo.get(0));
+        if (ov == null) return;
+
+        RenderTarget mainTarget = mc.gameRenderer.mainRenderTarget();
+        GpuTextureView mainColor = mainTarget.getColorTextureView();
+        GpuTextureView mainDepth = mainTarget.getDepthTextureView();
+        if (mainColor == null || mainDepth == null) return;
+        ensurePipeline();
+        if (swirlPipeline == null) {
+            swirlPipeline = RenderPipeline.builder()
+                .withLocation(Identifier.parse("immersive_portals:pipeline/portal_swirl"))
+                .withVertexShader(Identifier.parse("immersive_portals:portal_swirl"))
+                .withFragmentShader(Identifier.parse("immersive_portals:portal_swirl"))
+                .withBindGroupLayout(BindGroupLayout.builder()
+                    .withUniform("BlockAtlas", UniformType.COMBINED_IMAGE_SAMPLER)
+                    .withUniform("SwirlUniforms", UniformType.UNIFORM_BUFFER)
+                    .build())
+                .withCull(false)
+                .withPolygonMode(PolygonMode.FILL)
+                .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
+                .withColorTargetState(new ColorTargetState(
+                    Optional.of(com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT), GpuFormat.RGBA8_UNORM,
+                    ColorTargetState.WRITE_ALL))
+                .withVertexBinding(0, VertexFormat.builder(0)
+                    .addAttribute("Position", GpuFormat.RGB32_FLOAT)
+                    .addAttribute("UV0", GpuFormat.RG32_FLOAT).build())
+                .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                .build();
+        }
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        Matrix4f viewProj = new Matrix4f(main.projectionMatrix).mul(main.viewRotationMatrix);
+        for (Portal portal : todo) {
+            double d = portal.getOriginPos().distanceTo(cam);
+            float opacity = (float) Math.max(0, Math.min(1, (far - d) / (far * 0.15)));
+            if (opacity <= 0) continue;
+            Vec3 o = portal.getOriginPos().subtract(cam).add(portal.getNormal().scale(0.003));
+            double hw = portal.getWidth() / 2, hh = portal.getHeight() / 2;
+            Vec3 aw = portal.getAxisW().scale(hw), ah = portal.getAxisH().scale(hh);
+            Vec3 a = o.subtract(aw).subtract(ah), b = o.add(aw).subtract(ah), c = o.add(aw).add(ah), dd = o.subtract(aw).add(ah);
+            float W = (float) portal.getWidth(), H = (float) portal.getHeight();
+            try (MemoryStack stack = MemoryStack.stackPush()) {
+                ByteBuffer vb = stack.malloc(6 * 5 * 4);
+                putVert(vb, a, 0, 0); putVert(vb, b, W, 0); putVert(vb, c, W, H);
+                putVert(vb, a, 0, 0); putVert(vb, c, W, H); putVert(vb, dd, 0, H);
+                vb.flip();
+                ByteBuffer ub = stack.calloc(96);
+                viewProj.get(0, ub);
+                ub.putFloat(64, ov.u0).putFloat(68, ov.v0).putFloat(72, ov.u1).putFloat(76, ov.v1);
+                ub.putFloat(80, opacity);
+                GpuBufferSlice vertices = encoder.transientMemory().uploadGpu(vb, 20, GpuBuffer.USAGE_VERTEX);
+                GpuBufferSlice uniforms = encoder.transientMemory().uploadGpu(ub, 256, GpuBuffer.USAGE_UNIFORM);
+                try (RenderPass pass = encoder.createRenderPass(() -> "quasar portal swirl",
+                    mainColor, Optional.empty(), mainDepth, OptionalDouble.empty())) {
+                    pass.setPipeline(RenderSystem.getCompiledPipeline(swirlPipeline));
+                    bindAtlas(pass);
+                    pass.setUniform("SwirlUniforms", uniforms);
+                    pass.setVertexBuffer(0, vertices);
+                    pass.draw(6, 1, 0, 0);
+                }
+            }
+        }
+    }
+
+    private static void putVert(ByteBuffer b, Vec3 v, float u, float w) {
+        b.putFloat((float) v.x).putFloat((float) v.y).putFloat((float) v.z).putFloat(u).putFloat(w);
+    }
 
     private static Overlay overlayFor(Portal portal) {
         if (!overlayEnabled || portal instanceof qouteall.imm_ptl.core.portal.Mirror) return null;

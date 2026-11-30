@@ -1,13 +1,13 @@
 {
   "variants": {
     "axis=x": {
-      "model": "minecraft:block/barrier"
+      "model": "immersive_portals:block/nether_portal_placeholder"
     },
     "axis=y": {
-      "model": "minecraft:block/barrier"
+      "model": "immersive_portals:block/nether_portal_placeholder"
     },
     "axis=z": {
-      "model": "minecraft:block/barrier"
+      "model": "immersive_portals:block/nether_portal_placeholder"
     }
   }
 }
