@@ -1,6 +1,7 @@
 package qouteall.imm_ptl.core.render.quasar;
 
 import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ScrollableLayout;
 import net.minecraft.client.gui.components.Tooltip;
@@ -10,6 +11,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
+import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
@@ -23,6 +27,113 @@ public class PortalSettingsScreen extends Screen {
     private final Screen parent;
     private final HeaderAndFooterLayout layout = new HeaderAndFooterLayout(this);
     private ScrollableLayout scrollArea;
+    
+    /** Width of one column in the vanilla options list. */
+    private static final int COLUMN = 150;
+    
+    /**
+     * Quasar MC: these settings as a page inside Quasium's Video Settings, in the same
+     * two-column grid as its other pages. Called by name, so Quasium does not depend on
+     * this mod. Every change saves right away (there is no screen of ours to close).
+     *
+     * @param host    the screen the rows live in
+     * @param header  adds a section header
+     * @param big     adds a full-width row (unused here)
+     * @param small   adds a two-column row (the second widget may be null)
+     * @param rebuild rebuilds the host page (after Reset to Defaults)
+     * @return nothing to tick (null)
+     */
+    public static Runnable buildEmbeddedPage(Screen host, Consumer<Component> header,
+                                             Consumer<AbstractWidget> big,
+                                             BiConsumer<AbstractWidget, AbstractWidget> small,
+                                             Runnable rebuild) {
+        header.accept(Component.translatable("quasar_portals.options.header.views"));
+        small.accept(
+            pageSlider("live", "live", 0, PortalViewRenderer.MAX_PORTALS, 1,
+                () -> PortalViewRenderer.liveLimit, v -> PortalViewRenderer.liveLimit = v,
+                v -> v == 0 ? Component.translatable("quasar_portals.options.live.off")
+                    : Component.translatable("quasar_portals.options.live.value", v)),
+            pageSlider("update", "short.update", 1, 8, 1,
+                () -> PortalViewRenderer.maxUpdateEvery, v -> PortalViewRenderer.maxUpdateEvery = v,
+                v -> v == 1 ? Component.translatable("quasar_portals.options.update.every")
+                    : Component.translatable("quasar_portals.options.short.update.value", v)));
+        small.accept(
+            pageSlider("min_rate", "short.min_rate", 20, 240, 10,
+                () -> PortalViewRenderer.minUpdatesPerSecond, v -> PortalViewRenderer.minUpdatesPerSecond = v,
+                v -> Component.translatable("quasar_portals.options.short.min_rate.value", v)),
+            pageSlider("resolution", "short.resolution", 10, 100, 5,
+                PortalSettings::resolutionPercent, v -> PortalViewRenderer.resolutionScale = v / 100f,
+                v -> Component.literal(v + "%")));
+        small.accept(
+            pageSlider("distance", "short.distance", 0, 32, 1,
+                () -> Math.min(32, PortalViewRenderer.renderDistance), v -> PortalViewRenderer.renderDistance = v,
+                v -> v == 0 ? Component.translatable("quasar_portals.options.distance.unlimited")
+                    : Component.translatable("quasar_portals.options.distance.value", v)),
+            pageToggle("occlusion", "short.occlusion", () -> PortalSettings.occlusion,
+                () -> PortalSettings.occlusion = !PortalSettings.occlusion));
+        small.accept(
+            pageToggle("outlines", "short.outlines", () -> PortalPlaceholderOutline.enabled,
+                () -> PortalPlaceholderOutline.enabled = !PortalPlaceholderOutline.enabled),
+            null);
+        
+        header.accept(Component.translatable("quasar_portals.options.header.far"));
+        small.accept(
+            pageToggle("far", "short.far", () -> PortalSettings.farTerrain,
+                () -> PortalSettings.farTerrain = !PortalSettings.farTerrain),
+            pageSlider("far_resolution", "short.far_resolution", 64, 1024, 64,
+                () -> PortalSettings.farResolution, v -> PortalSettings.farResolution = v,
+                v -> Component.translatable("quasar_portals.options.far_resolution.value", v)));
+        
+        header.accept(Component.translatable("quasar_portals.options.header.through"));
+        small.accept(
+            pageToggle("entities", "short.entities", () -> PortalSettings.entities,
+                () -> PortalSettings.entities = !PortalSettings.entities),
+            pageSlider("entity_distance", "short.entity_distance", 1, 16, 1,
+                () -> PortalSettings.entityDistance, v -> PortalSettings.entityDistance = v,
+                v -> Component.translatable("quasar_portals.options.distance.value", v)));
+        small.accept(
+            pageToggle("particles", "short.particles", () -> PortalSettings.particles,
+                () -> PortalSettings.particles = !PortalSettings.particles),
+            pageToggle("block_entities", "short.block_entities", () -> PortalSettings.blockEntities,
+                () -> PortalSettings.blockEntities = !PortalSettings.blockEntities));
+        small.accept(
+            pageToggle("water_glass", "short.water_glass", () -> PortalSettings.translucent,
+                () -> PortalSettings.translucent = !PortalSettings.translucent),
+            pageToggle("clouds", "short.clouds", () -> PortalSettings.clouds,
+                () -> PortalSettings.clouds = !PortalSettings.clouds));
+        
+        small.accept(Button.builder(Component.translatable("quasar_portals.options.reset"), b -> {
+            PortalSettings.resetDefaults();
+            rebuild.run();
+        }).width(COLUMN).build(), null);
+        return null;
+    }
+    
+    /** An on/off button for the embedded page: short name, the full setting's tooltip, saves on click. */
+    private static Button pageToggle(String tooltipKey, String nameKey, BooleanSupplier value, Runnable flip) {
+        Component name = Component.translatable("quasar_portals.options." + nameKey);
+        return Button.builder(onOff(name, value.getAsBoolean()), b -> {
+            flip.run();
+            PortalSettings.save();
+            b.setMessage(onOff(name, value.getAsBoolean()));
+        }).tooltip(Tooltip.create(Component.translatable("quasar_portals.options." + tooltipKey + ".tooltip")))
+            .width(COLUMN).build();
+    }
+    
+    private static Component onOff(Component name, boolean on) {
+        return CommonComponents.optionNameValue(name, on ? CommonComponents.OPTION_ON : CommonComponents.OPTION_OFF);
+    }
+    
+    /** A slider for the embedded page: short name, the full setting's tooltip, saves on change. */
+    private static AbstractSliderButton pageSlider(String tooltipKey, String nameKey, int min, int max, int step,
+                                                   IntSupplier getter, IntConsumer setter, IntFunction<Component> label) {
+        Slider s = new Slider(nameKey, COLUMN, min, max, step, getter, v -> {
+            setter.accept(v);
+            PortalSettings.save();
+        }, label);
+        s.setTooltip(Tooltip.create(Component.translatable("quasar_portals.options." + tooltipKey + ".tooltip")));
+        return s;
+    }
     
     public PortalSettingsScreen(Screen parent) {
         super(Component.translatable("quasar_portals.options.title"));
@@ -166,7 +277,7 @@ public class PortalSettingsScreen extends Screen {
     
     private static AbstractSliderButton slider(String key, int min, int max, int step,
                                                IntSupplier getter, IntConsumer setter, IntFunction<Component> label) {
-        Slider s = new Slider(key, min, max, step, getter, setter, label);
+        Slider s = new Slider(key, WIDTH, min, max, step, getter, setter, label);
         s.setTooltip(Tooltip.create(Component.translatable("quasar_portals.options." + key + ".tooltip")));
         return s;
     }
@@ -178,8 +289,9 @@ public class PortalSettingsScreen extends Screen {
         private final IntConsumer setter;
         private final IntFunction<Component> label;
         
-        Slider(String key, int min, int max, int step, IntSupplier getter, IntConsumer setter, IntFunction<Component> label) {
-            super(0, 0, WIDTH, 20, Component.empty(), (getter.getAsInt() - min) / (double) (max - min));
+        Slider(String key, int width, int min, int max, int step, IntSupplier getter, IntConsumer setter,
+               IntFunction<Component> label) {
+            super(0, 0, width, 20, Component.empty(), (getter.getAsInt() - min) / (double) (max - min));
             this.key = key;
             this.min = min;
             this.max = max;
