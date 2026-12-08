@@ -702,6 +702,11 @@ public class Portal extends Entity implements
         if (entity instanceof Portal) {
             return false;
         }
+        // Quasar MC: Create trains cross dimensions on their own (Create moves the carriage and its riders);
+        // teleporting the carriage or a rider here made a duplicate carriage and crashed the client.
+        if (isCreateContraption(entity) || isCreateContraption(entity.getRootVehicle())) {
+            return false;
+        }
         if (entity instanceof Player) {
             if (specificPlayerId != null) {
                 if (!entity.getUUID().equals(specificPlayerId)) {
@@ -726,6 +731,22 @@ public class Portal extends Entity implements
         return ((ImmPtlEntityExtension) entity).imm_ptl_canTeleportThroughPortal(this);
     }
     
+    private static final java.util.Map<Class<?>, Boolean> CREATE_CONTRAPTION_CLASSES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static boolean isCreateContraption(Entity entity) {
+        if (entity == null) {
+            return false;
+        }
+        return CREATE_CONTRAPTION_CLASSES.computeIfAbsent(entity.getClass(), c -> {
+            for (Class<?> k = c; k != null; k = k.getSuperclass()) {
+                if (k.getName().equals("com.simibubi.create.content.contraptions.AbstractContraptionEntity")) {
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
+
     /**
      * @return Can the entity collide with the portal.
      * Note: {@link Portal#crossPortalCollisionEnabled} determined other-side collision.
