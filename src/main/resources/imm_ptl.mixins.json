@@ -64,6 +64,7 @@
     "common.entity_sync.MixinServerGamePacketListenerImpl_Redirect"
   ],
   "client": [
+    "client.sync.MixinQueuedCustomPayload",
     "client.MixinAbstractClientPlayer",
     "client.MixinClientConnection",
     "client.MixinClientLevel",
