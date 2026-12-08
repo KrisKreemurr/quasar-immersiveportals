@@ -391,6 +391,13 @@ public class ServerTeleportationManager {
         }
         
         if (sendPacket) {
+            // Quasar MC: tell the client which world this position is in (26.x's position packet can't)
+            player.connection.send(new net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket(
+                new qouteall.imm_ptl.core.network.ImmPtlNetworking.ForceDimensionPacket(
+                    qouteall.imm_ptl.core.api.PortalAPI.serverDimKeyToInt(player.level().getServer(), dimensionTo),
+                    newPos.x, newPos.y, newPos.z, player.getVehicle() != null
+                )
+            ));
             player.connection.teleport(
                 newPos.x,
                 newPos.y,

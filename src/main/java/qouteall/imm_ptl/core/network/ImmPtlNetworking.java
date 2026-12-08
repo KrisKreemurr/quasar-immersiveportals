@@ -172,4 +172,44 @@ public class ImmPtlNetworking {
             handleSyncPacket(this);
         }
     }
+
+    /**
+     * Quasar MC, server to client: the player was moved to another dimension by the server (a forced teleport, such as
+     * PortalAPI.teleportEntity or a Create train carrying its rider through a portal). 26.x's position packet no longer
+     * carries IP's dimension field, so without this the client stays in the old world at the new coordinates.
+     * Sent just before the position packet; the client switches worlds if it isn't already there.
+     */
+    public static record ForceDimensionPacket(
+        int dimensionId, double x, double y, double z, boolean keepVehicle
+    ) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<ForceDimensionPacket> TYPE =
+            new Type<>(Identifier.parse("imm_ptl:force_dim"));
+
+        public static final StreamCodec<FriendlyByteBuf, ForceDimensionPacket> CODEC = StreamCodec.of(
+            (b, p) -> p.write(b), ForceDimensionPacket::read
+        );
+
+        public static ForceDimensionPacket read(FriendlyByteBuf buf) {
+            return new ForceDimensionPacket(
+                buf.readVarInt(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readBoolean()
+            );
+        }
+
+        public void write(FriendlyByteBuf buf) {
+            buf.writeVarInt(dimensionId);
+            buf.writeDouble(x);
+            buf.writeDouble(y);
+            buf.writeDouble(z);
+            buf.writeBoolean(keepVehicle);
+        }
+
+        public void handle() {
+            ImmPtlNetworkingClient.handleForceDimension(this);
+        }
+
+        @Override
+        public @NotNull Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
 }

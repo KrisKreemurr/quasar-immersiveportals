@@ -67,4 +67,26 @@ public abstract class ImmPtlNetworkingClient {
             }
         }
     }
+
+    /** Quasar MC: see {@link ImmPtlNetworking.ForceDimensionPacket}. */
+    public static void handleForceDimension(ImmPtlNetworking.ForceDimensionPacket packet) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        net.minecraft.client.player.LocalPlayer player = mc.player;
+        if (player == null || mc.level == null) {
+            return;
+        }
+        net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim =
+            qouteall.imm_ptl.core.api.PortalAPI.clientIntToDimKey(packet.dimensionId());
+        if (dim == null || dim == player.level().dimension()) {
+            return;
+        }
+        // the server already took the player off its vehicle (a Create carriage stays in its own world);
+        // don't drag the client's copy of it across
+        if (!packet.keepVehicle() && player.getVehicle() != null) {
+            player.unRide();
+        }
+        qouteall.imm_ptl.core.teleportation.ClientTeleportationManager.forceTeleportPlayer(
+            dim, new net.minecraft.world.phys.Vec3(packet.x(), packet.y(), packet.z())
+        );
+    }
 }

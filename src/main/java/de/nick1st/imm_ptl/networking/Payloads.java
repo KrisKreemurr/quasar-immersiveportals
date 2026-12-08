@@ -32,6 +32,9 @@ public class Payloads {
         registrar.playToClient(ImmPtlNetworking.PortalSyncPacket.TYPE, ImmPtlNetworking.PortalSyncPacket.CODEC, (p, c) ->
                 p.handle());
 
+        registrar.playToClient(ImmPtlNetworking.ForceDimensionPacket.TYPE, ImmPtlNetworking.ForceDimensionPacket.CODEC, (p, c) ->
+                p.handle());
+
         final PayloadRegistrar redirector = event.registrar("i");
         redirector.playToClient(PacketRedirection.Payload.TYPE, PacketRedirection.Payload.CODEC, (p, c) -> p.handle((ClientGamePacketListener) c.listener()));
     }
