@@ -182,13 +182,14 @@ public final class PortalViewRenderer {
             viewsActive = false;
             LOGGER.error("[Quasar Portals] portal view rendering failed; falling back to outlines", t);
         }
-        if (!failed && overlayEnabled) {
+        if (!failed && overlayEnabled && !swirlQuadsFailed) {
             try {
                 drawSwirls();
             }
             catch (Throwable t) {
-                overlayEnabled = false;
-                LOGGER.error("[Quasar Portals] portal swirls failed; switched off", t);
+                // only the stand-in quads for far portals stop; live views keep their purple overlay
+                swirlQuadsFailed = true;
+                LOGGER.error("[Quasar Portals] far portal swirl quads failed; switched off (live views keep the swirl)", t);
             }
         }
         PortalEntities.endFrame();
@@ -802,7 +803,7 @@ public final class PortalViewRenderer {
                     "Portals: %d live, %d hidden (every %d), CPU %.3f ms (terrain %.3f, sky+clouds %.3f, %d entities %.3f), GPU %s, %d sections, %.0f%% of screen",
                     maxLive, maxHidden, updateEvery, sumCpu / f / 1e6, sumTerrain / f / 1e6, sumSky / f / 1e6, Math.round(sumEntities / f), sumEntity / f / 1e6,
                     gpuFrames > 0 ? String.format(java.util.Locale.ROOT, "%.3f ms", sumGpu / (double) gpuFrames / 1e6) : "n/a",
-                    Math.round(sumSections / f), sumCoverage / f * 100) + PortalParticles.debugSummary() + backgroundEntities();
+                    Math.round(sumSections / f), sumCoverage / f * 100) + swirlSummary() + PortalParticles.debugSummary() + backgroundEntities();
             }
             sumCpu = sumTerrain = sumSky = sumEntity = sumEntities = sumGpu = sumSections = frames = gpuFrames = liveFrames = 0;
             sumCoverage = 0;
@@ -1056,6 +1057,12 @@ public final class PortalViewRenderer {
         }
     }
 
+    /** F3: the swirl state, so a missing purple can be told apart from a crash */
+    private static String swirlSummary() {
+        if (!overlayEnabled || swirlPercent <= 0) return ", swirl off";
+        return ", swirl " + swirlPercent + "%" + (swirlQuadsFailed ? " (far quads failed, see log)" : "");
+    }
+
     /** F3: entities each background world holds on this client (0 = the server never sent them) */
     private static String backgroundEntities() {
         StringBuilder sb = new StringBuilder(", other-world entities:");
@@ -1087,6 +1094,13 @@ public final class PortalViewRenderer {
      * Video Settings switch: {@link #overlayEnabled}.
      */
     public static volatile boolean overlayEnabled = true;
+
+    /** Portal Swirl setting: how strongly the purple swirl covers a live nether portal view, 0-100 (0 = off) */
+    public static final int DEFAULT_SWIRL_PERCENT = 70;
+    public static volatile int swirlPercent = DEFAULT_SWIRL_PERCENT;
+
+    /** the far-portal swirl quads crashed once and stopped (live views are not affected) */
+    static volatile boolean swirlQuadsFailed;
 
     private record Overlay(float u0, float v0, float u1, float v1, float opacity) {}
 
@@ -1124,7 +1138,7 @@ public final class PortalViewRenderer {
         }
         if (todo.isEmpty()) return;
         Overlay ov = overlayFor(todo.get(0));
-        if (ov == null) return;
+        if (ov == null) return; // Portal Swirl off
 
         RenderTarget mainTarget = mc.gameRenderer.mainRenderTarget();
         GpuTextureView mainColor = mainTarget.getColorTextureView();
@@ -1195,8 +1209,9 @@ public final class PortalViewRenderer {
         net.minecraft.world.level.block.state.BlockState state;
         double opacity;
         if (portal instanceof qouteall.imm_ptl.core.portal.nether_portal.NetherPortalEntity) {
+            if (swirlPercent <= 0) return null;
             state = net.minecraft.world.level.block.Blocks.NETHER_PORTAL.defaultBlockState();
-            opacity = 0.5;
+            opacity = swirlPercent / 100.0;
         }
         else if (portal instanceof qouteall.imm_ptl.core.portal.nether_portal.BreakablePortalEntity bp
                 && bp.getActualOverlay() != null) {

@@ -74,7 +74,9 @@ public class PortalSettingsScreen extends Screen {
         small.accept(
             pageToggle("outlines", "short.outlines", () -> PortalPlaceholderOutline.enabled,
                 () -> PortalPlaceholderOutline.enabled = !PortalPlaceholderOutline.enabled),
-            null);
+            pageSlider("swirl", "short.swirl", 0, 100, 5,
+                () -> PortalViewRenderer.swirlPercent, v -> PortalViewRenderer.swirlPercent = v,
+                PortalSettingsScreen::swirlLabel));
         
         header.accept(Component.translatable("quasar_portals.options.header.far"));
         small.accept(
@@ -210,6 +212,9 @@ public class PortalSettingsScreen extends Screen {
             PortalSettings.save();
             b.setMessage(outlineLabel());
         }).tooltip(Tooltip.create(Component.translatable("quasar_portals.options.outlines.tooltip"))).width(WIDTH).build());
+        rows.addChild(slider("swirl", 0, 100, 5,
+            () -> PortalViewRenderer.swirlPercent, v -> PortalViewRenderer.swirlPercent = v,
+            PortalSettingsScreen::swirlLabel));
         rows.addChild(Button.builder(Component.translatable("quasar_portals.options.reset"), b -> {
             PortalSettings.resetDefaults();
             rebuildWidgets();
@@ -235,6 +240,10 @@ public class PortalSettingsScreen extends Screen {
         minecraft.gui.setScreen(parent);
     }
     
+    private static Component swirlLabel(int v) {
+        return v == 0 ? CommonComponents.OPTION_OFF : Component.literal(v + "%");
+    }
+
     private static Component farLabel() {
         return CommonComponents.optionNameValue(Component.translatable("quasar_portals.options.far"),
             PortalSettings.farTerrain ? CommonComponents.OPTION_ON : CommonComponents.OPTION_OFF);

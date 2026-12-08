@@ -63,6 +63,7 @@ public final class PortalSettings {
             translucent = !"false".equalsIgnoreCase(p.getProperty("waterAndGlass", "true").trim());
             clouds = !"false".equalsIgnoreCase(p.getProperty("clouds", "true").trim());
             PortalPlaceholderOutline.enabled = !"false".equalsIgnoreCase(p.getProperty("outlines", "true").trim());
+            PortalViewRenderer.swirlPercent = clamp(p, "swirlPercent", PortalViewRenderer.DEFAULT_SWIRL_PERCENT, 0, 100);
         }
         catch (Exception e) {
             LOGGER.warn("[Quasar Portals] could not read {}", f, e);
@@ -87,6 +88,7 @@ public final class PortalSettings {
         p.setProperty("waterAndGlass", Boolean.toString(translucent));
         p.setProperty("clouds", Boolean.toString(clouds));
         p.setProperty("outlines", Boolean.toString(PortalPlaceholderOutline.enabled));
+        p.setProperty("swirlPercent", Integer.toString(PortalViewRenderer.swirlPercent));
         try {
             Files.createDirectories(f.getParent());
             try (Writer w = Files.newBufferedWriter(f)) {
@@ -109,6 +111,7 @@ public final class PortalSettings {
         PortalViewRenderer.maxUpdateEvery = DEFAULT_UPDATE_EVERY;
         PortalViewRenderer.minUpdatesPerSecond = DEFAULT_MIN_RATE;
         PortalPlaceholderOutline.enabled = true;
+        PortalViewRenderer.swirlPercent = PortalViewRenderer.DEFAULT_SWIRL_PERCENT;
         clouds = true;
         translucent = true;
         entities = true;

@@ -41,6 +41,7 @@ public final class PortalPlaceholderOutline {
                 continue;
             }
             if (PortalViewRenderer.viewsActive && PortalViewRenderer.overlayEnabled
+                    && PortalViewRenderer.swirlPercent > 0 && !PortalViewRenderer.swirlQuadsFailed
                     && portal instanceof qouteall.imm_ptl.core.portal.nether_portal.NetherPortalEntity) {
                 continue; // drawn as the vanilla swirl instead
             }

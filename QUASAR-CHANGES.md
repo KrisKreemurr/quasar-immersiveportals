@@ -176,3 +176,7 @@ This is a modified version of Immersive Portals for NeoForge by qouteall, Nick1s
   hold ran to its 1.5 s limit and every stand-in to its 10 s timeout (user log). Now: ready when main's visible list
   has stopped growing and at most 2 of its sections are unbuilt, for 5 frames; the stand-in stops once the hold is over
   and all of main's visible sections are built for 10 frames.
+- 2026-12-08: Nether Portal Swirl setting (Video Settings -> Portals, `swirlPercent` in quasar-portals.properties,
+  0-100, default 70, was a fixed 50): how strongly the purple swirl covers a live nether portal view. A crash in the
+  far-portal swirl quads no longer switches the overlay off for live views too (it used to, leaving portals with no
+  purple at all); F3 Portals line shows `swirl N%` / `swirl off` / `far quads failed`.
