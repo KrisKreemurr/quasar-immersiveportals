@@ -403,6 +403,8 @@ public final class PortalViewRenderer {
             if (portal.getDestDim() != mc.level.dimension()
                 && portal.getOriginPos().distanceToSqr(camPos) < 64.0 * 64.0) {
                 doorways.add(portal);
+                // keep this world's far terrain around the portal for the view from the other side
+                if (PortalSettings.farTerrain) PortalFarView.remember(portal, renderDistance);
                 // the nearest portal into another world, from its front: pre-warm that world
                 double d = portal.getDistanceToNearestPointInPortal(camPos);
                 if (d < warmDist && !(portal instanceof qouteall.imm_ptl.core.portal.Mirror)
@@ -604,9 +606,20 @@ public final class PortalViewRenderer {
                     long ts = System.nanoTime();
                     if (PortalSky.skyMatches(other.level())) PortalSky.drawSky(virtual, t.colorView, t.depthView);
                     frameSkyNs += System.nanoTime() - ts;
+                    // far terrain of that world, remembered from the player's last visit there (DH only holds the
+                    // current world's LODs), before the live terrain
+                    boolean far = false;
+                    if (PortalSettings.farTerrain && farSlots < PortalFarView.MAX_PORTALS) {
+                        long tf = System.nanoTime();
+                        far = PortalFarView.drawRemembered(encoder, portal, virtual, main, t.colorView, t.depthView, renderDistance);
+                        if (far) farSlots++;
+                        frameSkyNs += System.nanoTime() - tf;
+                    }
                     tt = System.nanoTime();
                     GpuBufferSlice mainFog = RenderSystem.getShaderFog();
-                    GpuBufferSlice fog = PortalSky.destinationFog(encoder, other.level(), virtual.pos, main, renderDistance);
+                    // with far terrain behind it, the live terrain must not fade out at the portal distance
+                    GpuBufferSlice fog = PortalSky.destinationFog(encoder, other.level(), virtual.pos, main,
+                        far ? Math.max(64, renderDistance * 4) : renderDistance);
                     RenderSystem.backupProjectionMatrix();
                     try {
                         RenderSystem.setProjectionMatrix(projectionSlice(encoder, virtual),

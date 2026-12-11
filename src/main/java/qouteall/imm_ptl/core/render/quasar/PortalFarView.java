@@ -45,6 +45,8 @@ public final class PortalFarView {
     
     private static Method requestMethod;
     private static Method viewMethod;
+    private static Method rememberMethod;
+    private static Method rememberedViewMethod;
     private static boolean looked, failed;
     private static RenderPipeline pipeline;
     private static GpuSampler sampler;
@@ -59,6 +61,15 @@ public final class PortalFarView {
                 requestMethod = pano.getMethod("requestPortal", int.class, double.class, double.class, double.class,
                     float.class, int.class);
                 viewMethod = pano.getMethod("portalView", int.class);
+                try {
+                    rememberMethod = pano.getMethod("requestRemembered", String.class, double.class, double.class,
+                        double.class, float.class, int.class);
+                    rememberedViewMethod = pano.getMethod("rememberedView", String.class, double.class, double.class,
+                        double.class);
+                }
+                catch (Throwable t) {
+                    rememberMethod = null; // older Quasar Horizons: no far terrain through other-dimension portals
+                }
             }
             catch (Throwable t) {
                 requestMethod = null; // no Quasar Horizons (or an older one): no far terrain through portals
@@ -73,6 +84,47 @@ public final class PortalFarView {
     }
     
     /**
+     * Other-dimension far terrain, part 1: while the player is in this world near {@code portal} (a doorway into
+     * another dimension), Quasar Horizons keeps a cube of this world's far terrain around the portal, so that the
+     * matching portal on the other side can show it ({@link #drawRemembered}). DH only holds the current world's LODs.
+     */
+    static void remember(qouteall.imm_ptl.core.portal.Portal portal, int portalChunks) {
+        if (portalChunks <= 0 || !available() || rememberMethod == null) return;
+        try {
+            net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
+            if (level == null) return;
+            Vec3 o = portal.getOriginPos();
+            rememberMethod.invoke(null, level.dimension().identifier().toString(), o.x, o.y, o.z,
+                startDistance(portalChunks), PortalSettings.farResolution);
+        }
+        catch (Throwable t) {
+            rememberMethod = null;
+            org.slf4j.LoggerFactory.getLogger("Quasar Portals").error("[Quasar Portals] remembered far terrain failed; turned off", t);
+        }
+    }
+
+    /**
+     * Other-dimension far terrain, part 2: paints the remembered cube of the destination world around this portal's
+     * exit, if the player has been there since the game started. Returns true if far terrain was painted.
+     */
+    static boolean drawRemembered(CommandEncoder encoder, qouteall.imm_ptl.core.portal.Portal portal,
+                                  CameraRenderState virtual, CameraRenderState main,
+                                  GpuTextureView color, GpuTextureView depth, int portalChunks) {
+        if (portalChunks <= 0 || !available() || rememberedViewMethod == null) return false;
+        try {
+            Vec3 exit = portal.getDestPos();
+            Object[] v = (Object[]) rememberedViewMethod.invoke(null, portal.getDestDim().identifier().toString(),
+                exit.x, exit.y, exit.z);
+            return v != null && paint(encoder, v, virtual, main, color, depth);
+        }
+        catch (Throwable t) {
+            rememberedViewMethod = null;
+            org.slf4j.LoggerFactory.getLogger("Quasar Portals").error("[Quasar Portals] remembered far terrain failed; turned off", t);
+            return false;
+        }
+    }
+
+    /**
      * Asks for this portal's panorama and paints it if it is ready. Returns true if far terrain was painted (the caller
      * then keeps vanilla's fog instead of fading the live terrain out at the portal distance).
      */
@@ -84,6 +136,20 @@ public final class PortalFarView {
             requestMethod.invoke(null, portalId, cam.x, cam.y, cam.z, startDistance(portalChunks), PortalSettings.farResolution);
             Object[] v = (Object[]) viewMethod.invoke(null, portalId);
             if (v == null) return false;
+            return paint(encoder, v, virtual, main, color, depth);
+        }
+        catch (Throwable t) {
+            failed = true;
+            org.slf4j.LoggerFactory.getLogger("Quasar Portals").error("[Quasar Portals] far terrain through portals failed; turned off", t);
+            return false;
+        }
+    }
+
+    /** Ray-marches a panorama cube ({@code QuasarPanorama.portalView} format) into the portal's image. */
+    private static boolean paint(CommandEncoder encoder, Object[] v, CameraRenderState virtual, CameraRenderState main,
+                                 GpuTextureView color, GpuTextureView depth) {
+        Vec3 cam = virtual.pos;
+        try {
             GpuTextureView[] colors = (GpuTextureView[]) v[0];
             GpuTextureView[] depths = (GpuTextureView[]) v[1];
             float[] faceVp = (float[]) v[2];
