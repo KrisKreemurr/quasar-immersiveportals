@@ -670,6 +670,9 @@ public final class PortalViewRenderer {
                         if (fog != null) RenderSystem.setShaderFog(fog);
                         drawn = (Boolean) drawTerrainMethod.invoke(null, virtual, t.colorView, t.depthView,
                             t.width, t.height);
+                        // shadows on the terrain only, before players and mobs are drawn (as in the main view): drawn
+                        // after them, players were shadowed by their own shadow
+                        if (drawn && PortalSettings.shadows) applyShadows(virtual, t.colorView, t.depthView, t.width, t.height);
                         if (drawn && PortalSettings.entities) {
                             long te = System.nanoTime();
                             PortalEntities.draw(encoder, virtual, t.colorView, t.depthView,
@@ -678,7 +681,6 @@ public final class PortalViewRenderer {
                             frameEntityNs += de;
                             tt += de; // entities are reported on their own, not under terrain
                         }
-                        if (drawn && PortalSettings.shadows) applyShadows(virtual, t.colorView, t.depthView, t.width, t.height);
                         if (drawn) drawSwirlsInView(encoder, virtual, t.colorView, t.depthView, Minecraft.getInstance().level, portal, renderDistance);
                         if (drawn && PortalSettings.translucent && drawTranslucentMethod != null) {
                             drawTranslucentMethod.invoke(null, virtual, t.colorView, t.depthView, t.width, t.height);
