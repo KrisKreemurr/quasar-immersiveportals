@@ -420,7 +420,7 @@ public final class PortalViewRenderer {
             if (!camThrough && !main.cullFrustum.isVisible(portal.getBoundingBox().inflate(0.1))) continue;
             portals.add(portal);
         }
-        PortalEntities.crossDimensionPortals = doorways;
+        PortalEntities.setDoorways(doorways);
         if (warmPortal != null) {
             PortalWorldTerrain.requestPrewarm(warmPortal.getDestDim(), warmPortal.transformPoint(camPos));
             PortalWorldTerrain.requestReturnView(camPos, renderDistance > 0 ? renderDistance

@@ -137,14 +137,38 @@ public final class PortalEntities {
      * world (not here), and the rest is behind the portal surface, which shows the other world - so none of it is
      * visible. From the front it is drawn as usual and its other half shows in that portal's view.
      */
+    /** doorway boxes (inflated by 2) of {@link #crossDimensionPortals}, 6 doubles each; NaN = portal not eligible */
+    private static volatile double[] doorwayBoxes = new double[0];
+
+    /** Once per frame: the doorways, with their boxes worked out once instead of once per entity. */
+    static void setDoorways(java.util.List<qouteall.imm_ptl.core.portal.Portal> list) {
+        double[] boxes = new double[list.size() * 6];
+        for (int i = 0; i < list.size(); i++) {
+            qouteall.imm_ptl.core.portal.Portal p = list.get(i);
+            if (p.isRemoved() || p.getRotation() != null || Math.abs(p.getScale() - 1.0) > 1e-6) {
+                boxes[i * 6] = Double.NaN;
+                continue;
+            }
+            net.minecraft.world.phys.AABB bb = p.getBoundingBox();
+            boxes[i * 6] = bb.minX - 2; boxes[i * 6 + 1] = bb.minY - 2; boxes[i * 6 + 2] = bb.minZ - 2;
+            boxes[i * 6 + 3] = bb.maxX + 2; boxes[i * 6 + 4] = bb.maxY + 2; boxes[i * 6 + 5] = bb.maxZ + 2;
+        }
+        doorwayBoxes = boxes;
+        crossDimensionPortals = list;
+    }
+
     public static boolean hiddenInMainView(Entity e, double camX, double camY, double camZ) {
         java.util.List<qouteall.imm_ptl.core.portal.Portal> list = crossDimensionPortals;
-        if (list.isEmpty() || e instanceof qouteall.imm_ptl.core.portal.Portal) return false;
+        double[] boxes = doorwayBoxes;
+        if (list.isEmpty() || boxes.length != list.size() * 6 || e instanceof qouteall.imm_ptl.core.portal.Portal) return false;
         Vec3 cam = null;
-        for (qouteall.imm_ptl.core.portal.Portal portal : list) {
-            if (portal.isRemoved() || portal.getRotation() != null || Math.abs(portal.getScale() - 1.0) > 1e-6) continue;
-            if (!portal.getBoundingBox().inflate(2.0).intersects(e.getBoundingBox())) continue;
-            net.minecraft.world.phys.AABB box = e.getBoundingBox();
+        net.minecraft.world.phys.AABB box = e.getBoundingBox();
+        for (int i = 0; i < list.size(); i++) {
+            int o = i * 6;
+            // quasar entity-cull-1: plain number compares first; most entities are nowhere near a doorway
+            if (!(box.maxX > boxes[o] && box.minX < boxes[o + 3] && box.maxY > boxes[o + 1] && box.minY < boxes[o + 4]
+                && box.maxZ > boxes[o + 2] && box.minZ < boxes[o + 5])) continue; // NaN fails every compare
+            qouteall.imm_ptl.core.portal.Portal portal = list.get(i);
             Vec3 c = box.getCenter();
             double reach = Math.max(box.getXsize(), Math.max(box.getYsize(), box.getZsize())) * 0.5 + 0.1;
             if (portal.getDistanceToNearestPointInPortal(c) > reach || !portal.isInFrontOfPortal(c)) continue;
