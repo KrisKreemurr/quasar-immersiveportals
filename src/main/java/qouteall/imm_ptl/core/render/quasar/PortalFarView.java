@@ -47,6 +47,23 @@ public final class PortalFarView {
     private static Method viewMethod;
     private static Method rememberMethod;
     private static Method rememberedViewMethod;
+    private static Method rememberedF3Method;
+    /** F7: other-world far terrain painted / looked for but missing, since the last summary */
+    static int rememberedPainted, rememberedMissing;
+
+    /** ", other-world far terrain: P painted, M missing | Remembered panoramas: ..." for the portal F7 line */
+    static String rememberedSummary() {
+        if (rememberMethod == null && rememberedViewMethod == null) return "";
+        String horizons = "";
+        try {
+            if (rememberedF3Method != null) horizons = " (" + rememberedF3Method.invoke(null) + ")";
+        }
+        catch (Throwable ignored) {
+        }
+        String out = ", other-world far terrain: " + rememberedPainted + " painted, " + rememberedMissing + " missing" + horizons;
+        rememberedPainted = rememberedMissing = 0;
+        return out;
+    }
     private static boolean looked, failed;
     private static RenderPipeline pipeline;
     private static GpuSampler sampler;
@@ -66,6 +83,7 @@ public final class PortalFarView {
                         double.class, float.class, int.class);
                     rememberedViewMethod = pano.getMethod("rememberedView", String.class, double.class, double.class,
                         double.class);
+                    try { rememberedF3Method = pano.getMethod("getRememberedF3Line"); } catch (Throwable ignored) {}
                 }
                 catch (Throwable t) {
                     rememberMethod = null; // older Quasar Horizons: no far terrain through other-dimension portals
@@ -115,7 +133,9 @@ public final class PortalFarView {
             Vec3 exit = portal.getDestPos();
             Object[] v = (Object[]) rememberedViewMethod.invoke(null, portal.getDestDim().identifier().toString(),
                 exit.x, exit.y, exit.z);
-            return v != null && paint(encoder, v, virtual, main, color, depth);
+            boolean painted = v != null && paint(encoder, v, virtual, main, color, depth);
+            if (painted) rememberedPainted++; else rememberedMissing++;
+            return painted;
         }
         catch (Throwable t) {
             rememberedViewMethod = null;
