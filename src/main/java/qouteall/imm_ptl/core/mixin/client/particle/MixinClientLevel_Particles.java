@@ -47,6 +47,15 @@ public abstract class MixinClientLevel_Particles {
         return camera.position();
     }
 
+    /** Quasar MC particle culling: a background world only spawns particles you could see through the portal. */
+    @Inject(method = "doAddParticle", at = @At("HEAD"), cancellable = true, require = 0)
+    private void quasar$cullBackgroundParticle(
+        net.minecraft.core.particles.ParticleOptions particle, boolean overrideLimiter, boolean alwaysShowParticles,
+        double x, double y, double z, double xd, double yd, double zd, CallbackInfo ci
+    ) {
+        if (!PortalParticles.accept((ClientLevel) (Object) this, x, y, z, overrideLimiter)) ci.cancel();
+    }
+
     /**
      * Rain/snow splashes and rain sounds are spawned around the main camera: for a background world that is the
      * wrong place (the player would hear the Overworld's rain while standing in the Nether). Skipped there.

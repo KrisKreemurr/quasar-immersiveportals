@@ -218,8 +218,10 @@ public class ClientWorldLoader {
             .findFirst().orElse(null);
         if (portal == null) {
             qouteall.imm_ptl.core.render.quasar.PortalParticles.setObserver(newWorld, null);
+            qouteall.imm_ptl.core.render.quasar.PortalParticles.setPortalExit(newWorld, null);
             return;
         }
+        qouteall.imm_ptl.core.render.quasar.PortalParticles.setPortalExit(newWorld, portal.getDestPos());
         assert Minecraft.getInstance().player != null;
         Vec3 center = portal.transformPoint(Minecraft.getInstance().player.position());
         qouteall.imm_ptl.core.render.quasar.PortalParticles.setObserver(newWorld, center);
