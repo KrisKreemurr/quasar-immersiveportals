@@ -678,7 +678,7 @@ public final class PortalViewRenderer {
                             frameEntityNs += de;
                             tt += de; // entities are reported on their own, not under terrain
                         }
-                        if (drawn) drawSwirlsInView(encoder, virtual, t.colorView, t.depthView, mc.level, portal, renderDistance);
+                        if (drawn) drawSwirlsInView(encoder, virtual, t.colorView, t.depthView, Minecraft.getInstance().level, portal, renderDistance);
                         if (drawn && PortalSettings.translucent && drawTranslucentMethod != null) {
                             drawTranslucentMethod.invoke(null, virtual, t.colorView, t.depthView, t.width, t.height);
                             frameSections += (Integer) lastTranslucentMethod.invoke(null);
