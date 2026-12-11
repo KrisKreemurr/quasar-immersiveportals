@@ -44,6 +44,81 @@ public final class PortalEntities {
     private static boolean usedThisFrame;
     private static final Map<Entity, EntityRenderState> frameStates = new IdentityHashMap<>();
     static int lastCount;
+
+    // -- portal-mobs-tick-1: mobs through portals are extracted once per game tick, not once per frame --
+    /** a mob's render state from its last tick; between ticks only its position is moved (smooth movement) */
+    private static final class Held {
+        EntityRenderState state;
+        int tick;
+        long builtNs;
+        ClientLevel level;
+        long usedFrame;
+    }
+    /** rebuild after this long even without a tick (a background world whose entities the client doesn't tick) */
+    private static final long MAX_HOLD_NS = 60_000_000L;
+    private static final Map<Entity, Held> held = new IdentityHashMap<>();
+    private static long frameNo;
+    private static int statesReused, statesBuilt;
+
+    // block entities don't move: their render state is kept for the tick too (per portal camera distance it's re-checked)
+    private static final class HeldBe {
+        net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState state;
+        long gameTime;
+        long usedFrame;
+    }
+    private static final Map<net.minecraft.world.level.block.entity.BlockEntity, HeldBe> heldBe = new IdentityHashMap<>();
+
+    // F3 split (ns, summed over the stats window)
+    static long nsExtract, nsSubmit, nsBuild, nsBlock, nsParticles;
+
+    /** "(extract a, submit b, build c, block entities d, particles e; N% mob states reused)" for the stats window */
+    static String splitSummary(double frames) {
+        if (frames <= 0) return "";
+        int total = statesReused + statesBuilt;
+        String out = String.format(java.util.Locale.ROOT,
+            " [extract %.3f, submit %.3f, build %.3f, block ent %.3f, particles %.3f; mob states %d%% reused]",
+            nsExtract / frames / 1e6, nsSubmit / frames / 1e6, nsBuild / frames / 1e6, nsBlock / frames / 1e6,
+            nsParticles / frames / 1e6, total > 0 ? Math.round(100.0 * statesReused / total) : 0);
+        nsExtract = nsSubmit = nsBuild = nsBlock = nsParticles = 0;
+        statesReused = statesBuilt = 0;
+        return out;
+    }
+
+    /**
+     * This mob's render state for this frame: rebuilt when it has ticked since the last build (so animation, head
+     * turn and pose step at the game's tick rate, 20/s, and follow the server if it slows), otherwise the last one
+     * with only its position moved to this frame's interpolated spot. Players (avatars, you in mirrors) are built
+     * every frame: Figura has its own update rate for them.
+     */
+    private static EntityRenderState tickState(Minecraft mc, EntityRenderDispatcher erd, Entity e, float partialTick,
+                                               ClientLevel level) {
+        if (e instanceof net.minecraft.world.entity.player.Player) {
+            statesBuilt++;
+            return extract(mc, erd, e, partialTick);
+        }
+        Held h = held.get(e);
+        long now = System.nanoTime();
+        if (h != null && h.tick == e.tickCount && h.level == level && now - h.builtNs < MAX_HOLD_NS) {
+            Vec3 p = e.getPosition(partialTick);
+            h.state.x = p.x;
+            h.state.y = p.y;
+            h.state.z = p.z;
+            h.usedFrame = frameNo;
+            statesReused++;
+            return h.state;
+        }
+        if (h == null) {
+            h = new Held();
+            held.put(e, h);
+        }
+        h.state = extract(mc, erd, e, partialTick);
+        h.tick = e.tickCount;
+        h.builtNs = now;
+        h.level = level;
+        h.usedFrame = frameNo;
+        statesBuilt++;
+        return h.state;
+    }
     
     /**
      * While set, {@code GameRenderer.lightmap()} returns this (mixin): entities and block entities of a background
@@ -79,6 +154,12 @@ public final class PortalEntities {
     static void beginFrame() {
         frameStates.clear();
         lastCount = 0;
+        frameNo++;
+        if ((frameNo & 127) == 0) {
+            // forget mobs and block entities no portal showed for a while (left, died, unloaded)
+            held.entrySet().removeIf(en -> en.getKey().isRemoved() || frameNo - en.getValue().usedFrame > 256);
+            heldBe.entrySet().removeIf(en -> en.getKey().isRemoved() || frameNo - en.getValue().usedFrame > 256);
+        }
     }
     
     /** called once per frame after all portals drew */
@@ -250,16 +331,23 @@ public final class PortalEntities {
                 if (!shouldRenderFromPortal(erd, e, virtual, cam, partialTick)) continue;
                 EntityRenderState state = frameStates.get(e);
                 if (state == null) {
-                    state = extract(mc, erd, e, partialTick);
+                    long tx = System.nanoTime();
+                    state = tickState(mc, erd, e, partialTick, level);
                     frameStates.put(e, state);
+                    nsExtract += System.nanoTime() - tx;
                 }
+                long ts = System.nanoTime();
                 erd.submit(state, virtual, state.x - cam.x, state.y - cam.y, state.z - cam.z, pose, storage);
+                nsSubmit += System.nanoTime() - ts;
                 n++;
             }
             if (visitorsThrough != null && level != mc.level) {
                 n += submitVisitors(mc, erd, level, visitorsThrough, virtual, cam, partialTick, pose, storage);
             }
+            long tb = System.nanoTime();
             n += submitBlockEntities(mc, level, virtual, cam, maxDist2, partialTick, pose, storage);
+            nsBlock += System.nanoTime() - tb;
+            long tp = System.nanoTime();
             lastCount += n;
             boolean hasParticles = false;
             if (particleEngine != null && PortalSettings.particles) {
@@ -272,7 +360,9 @@ public final class PortalEntities {
                     hasParticles = true;
                 }
             }
+            nsParticles += System.nanoTime() - tp;
             if (n == 0 && !hasParticles) return;
+            long tbuild = System.nanoTime();
             usedThisFrame = true;
             
             Matrix4fStack modelView = RenderSystem.getModelViewStack();
@@ -294,6 +384,7 @@ public final class PortalEntities {
             }
             finally {
                 modelView.popMatrix();
+                nsBuild += System.nanoTime() - tbuild;
             }
         }
         catch (Throwable t) {
@@ -333,10 +424,24 @@ public final class PortalEntities {
                         if (cam.distanceToSqr(bp.getX() + 0.5, bp.getY() + 0.5, bp.getZ() + 0.5) > maxDist2) continue;
                         var renderer = bed.getRenderer(be);
                         if (renderer == null) continue;
-                        net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState state =
-                            bed.tryExtractRenderState(be, partialTick, null, renderer.shouldRenderOffScreen(),
+                        net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState state;
+                        HeldBe hb = heldBe.get(be);
+                        long gameTime = level.getGameTime();
+                        if (hb != null && hb.gameTime == gameTime && hb.state != null) {
+                            // same tick: reuse it if this portal camera can see it (it was built for another view)
+                            if (!renderer.shouldRenderOffScreen()
+                                && !virtual.cullFrustum.isVisible(new net.minecraft.world.phys.AABB(bp).inflate(1.0))) continue;
+                            state = hb.state;
+                        }
+                        else {
+                            state = bed.tryExtractRenderState(be, partialTick, null, renderer.shouldRenderOffScreen(),
                                 virtual.cullFrustum);
-                        if (state == null) continue;
+                            if (state == null) continue;
+                            if (hb == null) { hb = new HeldBe(); heldBe.put(be, hb); }
+                            hb.state = state;
+                            hb.gameTime = gameTime;
+                        }
+                        hb.usedFrame = frameNo;
                         pose.pushPose();
                         pose.translate(bp.getX() - cam.x, bp.getY() - cam.y, bp.getZ() - cam.z);
                         bed.submit(state, pose, storage, virtual);
