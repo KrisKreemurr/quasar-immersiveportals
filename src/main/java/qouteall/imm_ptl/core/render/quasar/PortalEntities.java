@@ -299,7 +299,57 @@ public final class PortalEntities {
         return n;
     }
     
+    /** the camera type before {@link #draw} switched it to third person for the portal pass */
+    private static boolean realFirstPerson;
+    private static java.lang.reflect.Field figuraExtraPass, figuraPortalPass;
+    private static boolean figuraLooked;
+
+    private static void setFiguraPass(boolean on) {
+        if (!figuraLooked) {
+            figuraLooked = true;
+            try {
+                Class<?> c = Class.forName("org.figuramc.figura.quasar.QuasarRenderPasses", true,
+                    PortalEntities.class.getClassLoader());
+                figuraExtraPass = c.getField("extraPass");
+                try { figuraPortalPass = c.getField("portalPass"); } catch (Throwable ignored) {}
+            }
+            catch (Throwable ignored) {
+                // no Quasar Figura
+            }
+        }
+        try {
+            if (figuraExtraPass != null) figuraExtraPass.setBoolean(null, on);
+            if (figuraPortalPass != null) figuraPortalPass.setBoolean(null, on);
+        }
+        catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Quasar MC portal-self-1: a portal or mirror shows you as others would see you. While its entities are set up and
+     * built the camera counts as third person (first person hid your head: FirstPerson and Figura check it when the
+     * model is built, not only when the entity is extracted), and Figura is told it is an extra draw of this frame:
+     * your avatar's RENDER script events (jiggle physics!) and part world matrices belong to the main view only, or
+     * every mirror and portal stepped the physics again from another camera.
+     */
     static void draw(CommandEncoder encoder, CameraRenderState virtual, GpuTextureView color, GpuTextureView depth,
+                     float partialTick, ClientLevel level, net.minecraft.client.particle.ParticleEngine particleEngine) {
+        if (failed) return;
+        Minecraft mc = Minecraft.getInstance();
+        CameraType type = mc.options.getCameraType();
+        realFirstPerson = type.isFirstPerson();
+        if (realFirstPerson) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        setFiguraPass(true);
+        try {
+            drawInner(encoder, virtual, color, depth, partialTick, level, particleEngine);
+        }
+        finally {
+            setFiguraPass(false);
+            if (realFirstPerson) mc.options.setCameraType(type);
+        }
+    }
+
+    private static void drawInner(CommandEncoder encoder, CameraRenderState virtual, GpuTextureView color, GpuTextureView depth,
                      float partialTick, ClientLevel level, net.minecraft.client.particle.ParticleEngine particleEngine) {
         if (failed) return;
         Minecraft mc = Minecraft.getInstance();
@@ -318,7 +368,7 @@ public final class PortalEntities {
             PoseStack pose = new PoseStack();
             int n = 0;
             Entity self = mc.getCameraEntity();
-            boolean firstPerson = mc.options.getCameraType().isFirstPerson();
+            boolean firstPerson = realFirstPerson;
             for (Entity e : level.entitiesForRendering()) {
                 if (e.isRemoved() || e.distanceToSqr(cam) > maxDist2) continue;
                 // you, in first person, seen from your own eyes (the crossing hold draws with the main camera; a
