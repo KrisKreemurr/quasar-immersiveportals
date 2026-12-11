@@ -678,6 +678,16 @@ public final class PortalWorldTerrain {
     private void schedule(Section s, SectionCompiler compiler, RenderRegionCache regionCache, Vec3 cam) {
         RenderSectionRegion region = regionCache.createRegion(level, s.key); // copies the blocks (render thread)
         SectionPos pos = SectionPos.of(s.key);
+        // NeoForge's extra section geometry (Create's baked curved track and girders, other mods' baked parts),
+        // gathered on the render thread like vanilla's LevelExtractor does; without it curves were missing in portals
+        List<net.neoforged.neoforge.client.event.AddSectionGeometryEvent.AdditionalSectionRenderer> extra;
+        try {
+            extra = net.neoforged.neoforge.client.ClientHooks.gatherAdditionalRenderers(pos.origin(), level);
+        }
+        catch (Throwable t) {
+            extra = List.of();
+        }
+        final List<net.neoforged.neoforge.client.event.AddSectionGeometryEvent.AdditionalSectionRenderer> extraRenderers = extra;
         // translucent faces sorted back to front for the portal camera as it is now
         VertexSorting sorting = VertexSorting.byDistance(
             (float) (cam.x - pos.minBlockX()), (float) (cam.y - pos.minBlockY()), (float) (cam.z - pos.minBlockZ()));
@@ -688,7 +698,7 @@ public final class PortalWorldTerrain {
             SectionBufferBuilderPack pack = null;
             try {
                 pack = packs.take();
-                SectionCompiler.Results r = compiler.compile(pos, region, sorting, pack, List.of());
+                SectionCompiler.Results r = compiler.compile(pos, region, sorting, pack, extraRenderers);
                 DONE.add(new Done(this, s, r, pack, null));
             }
             catch (Throwable t) {
