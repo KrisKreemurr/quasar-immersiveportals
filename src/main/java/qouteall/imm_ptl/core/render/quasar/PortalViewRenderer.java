@@ -619,7 +619,7 @@ public final class PortalViewRenderer {
                     GpuBufferSlice mainFog = RenderSystem.getShaderFog();
                     // with far terrain behind it, the live terrain must not fade out at the portal distance
                     GpuBufferSlice fog = PortalSky.destinationFog(encoder, other.level(), virtual.pos, main,
-                        far ? Math.max(64, renderDistance * 4) : renderDistance);
+                        far ? Math.max(64, renderDistance * 4) : renderDistance, far);
                     RenderSystem.backupProjectionMatrix();
                     try {
                         RenderSystem.setProjectionMatrix(projectionSlice(encoder, virtual),

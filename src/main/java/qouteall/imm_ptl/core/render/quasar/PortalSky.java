@@ -121,6 +121,16 @@ public final class PortalSky {
      */
     static GpuBufferSlice destinationFog(CommandEncoder encoder, ClientLevel level, Vec3 pos, CameraRenderState main,
                                          int portalChunks) {
+        return destinationFog(encoder, level, pos, main, portalChunks, false);
+    }
+
+    /**
+     * {@code farPainted}: far terrain (Distant Horizons LODs) is painted behind the live terrain. Then the world's own
+     * environment fog (the Nether's short, thick fog) is left out, like Distant Horizons does in the main view:
+     * standing in the Nether you see out to the LODs, and through a portal it was a fog wall in front of them.
+     */
+    static GpuBufferSlice destinationFog(CommandEncoder encoder, ClientLevel level, Vec3 pos, CameraRenderState main,
+                                         int portalChunks, boolean farPainted) {
         FogData f = main.fogData;
         float distance = portalChunks > 0 ? portalChunks * 16f
             : (f != null ? f.renderDistanceEnd : Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f);
@@ -137,6 +147,10 @@ public final class PortalSky {
         }
         catch (Throwable ignored) {
             // keep the plain distance fog
+        }
+        if (farPainted) {
+            envStart = Math.max(envStart, 1e6f);
+            envEnd = Math.max(envEnd, 1e6f);
         }
         Vector4f c = background(level, pos);
         ByteBuffer b = Scratch.small(64);
