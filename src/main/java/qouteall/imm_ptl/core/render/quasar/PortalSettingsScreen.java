@@ -103,6 +103,9 @@ public class PortalSettingsScreen extends Screen {
                 () -> PortalSettings.translucent = !PortalSettings.translucent),
             pageToggle("clouds", "short.clouds", () -> PortalSettings.clouds,
                 () -> PortalSettings.clouds = !PortalSettings.clouds));
+        small.accept(
+            pageToggle("shadows", "short.shadows", () -> PortalSettings.shadows,
+                () -> PortalSettings.shadows = !PortalSettings.shadows), null);
         
         small.accept(Button.builder(Component.translatable("quasar_portals.options.reset"), b -> {
             PortalSettings.resetDefaults();

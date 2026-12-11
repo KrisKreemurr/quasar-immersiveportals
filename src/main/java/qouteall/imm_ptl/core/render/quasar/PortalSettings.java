@@ -18,6 +18,8 @@ public final class PortalSettings {
     
     /** clouds through portals (Video Settings → Portals → Clouds Through Portals) */
     public static volatile boolean clouds = true;
+    /** sun/moon shadows (Quasium) on views of the world you stand in (Video Settings → Portals → Shadows) */
+    public static volatile boolean shadows = true;
     /** water, glass and other translucent blocks through portals */
     public static volatile boolean translucent = true;
     /** mobs, players and items through portals, and how far (chunks) from the portal camera */
@@ -62,6 +64,7 @@ public final class PortalSettings {
             entityDistance = clamp(p, "entityDistance", DEFAULT_ENTITY_DISTANCE, 1, 16);
             translucent = !"false".equalsIgnoreCase(p.getProperty("waterAndGlass", "true").trim());
             clouds = !"false".equalsIgnoreCase(p.getProperty("clouds", "true").trim());
+            shadows = !"false".equalsIgnoreCase(p.getProperty("shadows", "true").trim());
             PortalPlaceholderOutline.enabled = !"false".equalsIgnoreCase(p.getProperty("outlines", "true").trim());
             PortalViewRenderer.swirlPercent = clamp(p, "swirlPercent", PortalViewRenderer.DEFAULT_SWIRL_PERCENT, 0, 100);
         }
@@ -87,6 +90,7 @@ public final class PortalSettings {
         p.setProperty("entityDistance", Integer.toString(entityDistance));
         p.setProperty("waterAndGlass", Boolean.toString(translucent));
         p.setProperty("clouds", Boolean.toString(clouds));
+        p.setProperty("shadows", Boolean.toString(shadows));
         p.setProperty("outlines", Boolean.toString(PortalPlaceholderOutline.enabled));
         p.setProperty("swirlPercent", Integer.toString(PortalViewRenderer.swirlPercent));
         try {
@@ -113,6 +117,7 @@ public final class PortalSettings {
         PortalPlaceholderOutline.enabled = true;
         PortalViewRenderer.swirlPercent = PortalViewRenderer.DEFAULT_SWIRL_PERCENT;
         clouds = true;
+        shadows = true;
         translucent = true;
         entities = true;
         particles = true;

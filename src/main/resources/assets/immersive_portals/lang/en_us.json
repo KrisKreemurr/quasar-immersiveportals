@@ -306,6 +306,8 @@
   "quasar_portals.options.short.block_entities": "Block Entities",
   "quasar_portals.options.short.water_glass": "Water & Glass",
   "quasar_portals.options.short.clouds": "Clouds",
+  "quasar_portals.options.short.shadows": "Shadows",
+  "quasar_portals.options.shadows.tooltip": "Sun and moon shadows in mirrors and in portals to places in the world you stand in. Reuses the shadow maps already drawn around you, so it costs one quick pass per view. Portals into another world show none yet (the Nether has no sun anyway).",
   "quasar_portals.options.live": "Live Portals",
   "quasar_portals.options.live.off": "Off (outlines only)",
   "quasar_portals.options.live.value": "Nearest %s",

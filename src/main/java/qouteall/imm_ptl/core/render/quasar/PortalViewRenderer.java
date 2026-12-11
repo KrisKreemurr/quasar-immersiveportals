@@ -678,6 +678,7 @@ public final class PortalViewRenderer {
                             frameEntityNs += de;
                             tt += de; // entities are reported on their own, not under terrain
                         }
+                        if (drawn && PortalSettings.shadows) applyShadows(virtual, t.colorView, t.depthView, t.width, t.height);
                         if (drawn) drawSwirlsInView(encoder, virtual, t.colorView, t.depthView, Minecraft.getInstance().level, portal, renderDistance);
                         if (drawn && PortalSettings.translucent && drawTranslucentMethod != null) {
                             drawTranslucentMethod.invoke(null, virtual, t.colorView, t.depthView, t.width, t.height);
@@ -1222,6 +1223,36 @@ public final class PortalViewRenderer {
                 pass.setVertexBuffer(0, vertices);
                 pass.draw(6, 1, 0, 0);
             }
+        }
+    }
+
+    private static java.lang.reflect.Method shadowApply;
+    private static boolean shadowLooked;
+
+    /**
+     * Quasar MC portal-shadows-1: Quasium's sun/moon shadows on a view of the world you stand in (mirrors, same-world
+     * portals), reusing this frame's shadow maps. Applied after the opaque terrain and entities, like the main view.
+     */
+    private static void applyShadows(CameraRenderState virtual, GpuTextureView color, GpuTextureView depth, int w, int h) {
+        if (!shadowLooked) {
+            shadowLooked = true;
+            try {
+                shadowApply = Class.forName("io.github.kriskreemurr.quasarmc.quasium.shadow.PlayerShadows", true,
+                        PortalViewRenderer.class.getClassLoader())
+                    .getMethod("applyToView", CameraRenderState.class, GpuTextureView.class, GpuTextureView.class,
+                        int.class, int.class);
+            }
+            catch (Throwable ignored) {
+                shadowApply = null; // no (or an older) Quasium
+            }
+        }
+        if (shadowApply == null) return;
+        try {
+            shadowApply.invoke(null, virtual, color, depth, w, h);
+        }
+        catch (Throwable t) {
+            shadowApply = null;
+            org.slf4j.LoggerFactory.getLogger("Quasar Portals").error("[Quasar Portals] shadows on portal views failed; turned off", t);
         }
     }
 
