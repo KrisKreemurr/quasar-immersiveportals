@@ -635,6 +635,7 @@ public final class PortalViewRenderer {
                                 other.level(), PortalParticles.existing(other.level()), other.lastLightmap(), portal);
                             frameEntityNs += System.nanoTime() - te;
                         }
+                        if (drawn) drawSwirlsInView(encoder, virtual, t.colorView, t.depthView, other.level(), portal, renderDistance);
                     }
                     finally {
                         RenderSystem.setShaderFog(mainFog);
@@ -677,6 +678,7 @@ public final class PortalViewRenderer {
                             frameEntityNs += de;
                             tt += de; // entities are reported on their own, not under terrain
                         }
+                        if (drawn) drawSwirlsInView(encoder, virtual, t.colorView, t.depthView, mc.level, portal, renderDistance);
                         if (drawn && PortalSettings.translucent && drawTranslucentMethod != null) {
                             drawTranslucentMethod.invoke(null, virtual, t.colorView, t.depthView, t.width, t.height);
                             frameSections += (Integer) lastTranslucentMethod.invoke(null);
@@ -1157,6 +1159,18 @@ public final class PortalViewRenderer {
         GpuTextureView mainColor = mainTarget.getColorTextureView();
         GpuTextureView mainDepth = mainTarget.getDepthTextureView();
         if (mainColor == null || mainDepth == null) return;
+        ensureSwirlPipeline();
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        Matrix4f viewProj = new Matrix4f(main.projectionMatrix).mul(main.viewRotationMatrix);
+        for (Portal portal : todo) {
+            double d = portal.getOriginPos().distanceTo(cam);
+            float opacity = (float) Math.max(0, Math.min(1, (far - d) / (far * 0.15)));
+            if (opacity <= 0) continue;
+            swirlQuad(encoder, viewProj, cam, portal, ov, opacity, mainColor, mainDepth);
+        }
+    }
+
+    private static void ensureSwirlPipeline() {
         ensurePipeline();
         if (swirlPipeline == null) {
             swirlPipeline = RenderPipeline.builder()
@@ -1179,37 +1193,80 @@ public final class PortalViewRenderer {
                 .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
                 .build();
         }
-        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        Matrix4f viewProj = new Matrix4f(main.projectionMatrix).mul(main.viewRotationMatrix);
-        for (Portal portal : todo) {
-            double d = portal.getOriginPos().distanceTo(cam);
-            float opacity = (float) Math.max(0, Math.min(1, (far - d) / (far * 0.15)));
-            if (opacity <= 0) continue;
-            Vec3 o = portal.getOriginPos().subtract(cam).add(portal.getNormal().scale(0.003));
-            double hw = portal.getWidth() / 2, hh = portal.getHeight() / 2;
-            Vec3 aw = portal.getAxisW().scale(hw), ah = portal.getAxisH().scale(hh);
-            Vec3 a = o.subtract(aw).subtract(ah), b = o.add(aw).subtract(ah), c = o.add(aw).add(ah), dd = o.subtract(aw).add(ah);
-            float W = (float) portal.getWidth(), H = (float) portal.getHeight();
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                ByteBuffer vb = stack.malloc(6 * 5 * 4);
-                putVert(vb, a, 0, 0); putVert(vb, b, W, 0); putVert(vb, c, W, H);
-                putVert(vb, a, 0, 0); putVert(vb, c, W, H); putVert(vb, dd, 0, H);
-                vb.flip();
-                ByteBuffer ub = stack.calloc(96);
-                viewProj.get(0, ub);
-                ub.putFloat(64, ov.u0).putFloat(68, ov.v0).putFloat(72, ov.u1).putFloat(76, ov.v1);
-                ub.putFloat(80, opacity);
-                GpuBufferSlice vertices = encoder.transientMemory().uploadGpu(vb, 20, GpuBuffer.USAGE_VERTEX);
-                GpuBufferSlice uniforms = encoder.transientMemory().uploadGpu(ub, 256, GpuBuffer.USAGE_UNIFORM);
-                try (RenderPass pass = encoder.createRenderPass(() -> "quasar portal swirl",
-                    mainColor, Optional.empty(), mainDepth, OptionalDouble.empty())) {
-                    pass.setPipeline(RenderSystem.getCompiledPipeline(swirlPipeline));
-                    bindAtlas(pass);
-                    pass.setUniform("SwirlUniforms", uniforms);
-                    pass.setVertexBuffer(0, vertices);
-                    pass.draw(6, 1, 0, 0);
-                }
+    }
+
+    /** one swirl quad on {@code portal}'s face, 3 mm in front of it, into {@code color}/{@code depth} */
+    private static void swirlQuad(CommandEncoder encoder, Matrix4f viewProj, Vec3 cam, Portal portal, Overlay ov,
+                                  float opacity, GpuTextureView color, GpuTextureView depth) {
+        Vec3 o = portal.getOriginPos().subtract(cam).add(portal.getNormal().scale(0.003));
+        double hw = portal.getWidth() / 2, hh = portal.getHeight() / 2;
+        Vec3 aw = portal.getAxisW().scale(hw), ah = portal.getAxisH().scale(hh);
+        Vec3 a = o.subtract(aw).subtract(ah), b = o.add(aw).subtract(ah), c = o.add(aw).add(ah), dd = o.subtract(aw).add(ah);
+        float W = (float) portal.getWidth(), H = (float) portal.getHeight();
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            ByteBuffer vb = stack.malloc(6 * 5 * 4);
+            putVert(vb, a, 0, 0); putVert(vb, b, W, 0); putVert(vb, c, W, H);
+            putVert(vb, a, 0, 0); putVert(vb, c, W, H); putVert(vb, dd, 0, H);
+            vb.flip();
+            ByteBuffer ub = stack.calloc(96);
+            viewProj.get(0, ub);
+            ub.putFloat(64, ov.u0).putFloat(68, ov.v0).putFloat(72, ov.u1).putFloat(76, ov.v1);
+            ub.putFloat(80, opacity);
+            GpuBufferSlice vertices = encoder.transientMemory().uploadGpu(vb, 20, GpuBuffer.USAGE_VERTEX);
+            GpuBufferSlice uniforms = encoder.transientMemory().uploadGpu(ub, 256, GpuBuffer.USAGE_UNIFORM);
+            try (RenderPass pass = encoder.createRenderPass(() -> "quasar portal swirl",
+                color, Optional.empty(), depth, OptionalDouble.empty())) {
+                pass.setPipeline(RenderSystem.getCompiledPipeline(swirlPipeline));
+                bindAtlas(pass);
+                pass.setUniform("SwirlUniforms", uniforms);
+                pass.setVertexBuffer(0, vertices);
+                pass.draw(6, 1, 0, 0);
             }
+        }
+    }
+
+    /**
+     * Quasar MC portal-swirl-in-views-1 (user, 2026-12-11): nether portals seen inside a portal view or a mirror look
+     * like the vanilla portal block (the animated swirl, full strength), instead of an empty frame: views don't nest,
+     * so a portal inside a view had nothing in it. One quad per portal, depth-tested against the view's terrain.
+     * Skipped: the portal this view looks through, and in the destination world the portal pair it looks out of.
+     */
+    private static void drawSwirlsInView(CommandEncoder encoder, CameraRenderState virtual, GpuTextureView color,
+                                         GpuTextureView depth, net.minecraft.client.multiplayer.ClientLevel level,
+                                         Portal through, int portalChunks) {
+        if (!overlayEnabled || level == null || swirlQuadsFailed) return;
+        try {
+            Vec3 cam = virtual.pos;
+            double far = portalChunks > 0 ? portalChunks * 16.0 : Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0;
+            Vec3 exit = through.getDestPos();
+            boolean sameWorld = through.getDestDim() == Minecraft.getInstance().level.dimension();
+            Matrix4f viewProj = null;
+            for (Entity e : level.entitiesForRendering()) {
+                if (!(e instanceof Portal portal) || e.isRemoved() || portal == through) continue;
+                if (portal instanceof qouteall.imm_ptl.core.portal.Mirror) continue;
+                // the frame this view looks out of (both faces of the pair sit on the exit)
+                if (level.dimension() == through.getDestDim() && portal.getOriginPos().distanceToSqr(exit) < 1.0) continue;
+                // a same-world portal's own twin (the back face of the frame we look through)
+                if (sameWorld && portal.getOriginPos().distanceToSqr(through.getOriginPos()) < 1.0) continue;
+                if (!portal.isInFrontOfPortal(cam)) continue;
+                double d = portal.getOriginPos().distanceTo(cam);
+                if (d > far || portal.getDistanceToNearestPointInPortal(cam) < 0.5) continue;
+                if (!virtual.cullFrustum.isVisible(portal.getBoundingBox().inflate(0.1))) continue;
+                Overlay ov = overlayFor(portal);
+                if (ov == null) continue;
+                float opacity = (float) Math.max(0, Math.min(1, (far - d) / (far * 0.15)));
+                if (opacity <= 0) continue;
+                if (viewProj == null) {
+                    ensureSwirlPipeline();
+                    viewProj = new Matrix4f(virtual.projectionMatrix).mul(virtual.viewRotationMatrix);
+                }
+                // the portal block look: the setting's strength for nether portals, but never fainter than the block
+                swirlQuad(encoder, viewProj, cam, portal, new Overlay(ov.u0, ov.v0, ov.u1, ov.v1, 1f), opacity, color, depth);
+            }
+        }
+        catch (Throwable t) {
+            swirlQuadsFailed = true;
+            org.slf4j.LoggerFactory.getLogger("Quasar Portals").error("[Quasar Portals] portal swirl inside views failed; turned off", t);
         }
     }
 
