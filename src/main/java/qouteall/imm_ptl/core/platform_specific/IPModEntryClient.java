@@ -30,8 +30,9 @@ public class IPModEntryClient {
     
 
 
+    // 26.4: entity renderers are a client registry, keyed by the entity type's id, filled through RegisterEvent
     @SuppressWarnings({"rawtypes", "unchecked"})
-    public static void initPortalRenderers(EntityRenderersEvent.RegisterRenderers event) {
+    public static void initPortalRenderers(net.neoforged.neoforge.registries.RegisterEvent event) {
         
         Arrays.stream(new EntityType<?>[]{
             Portal.ENTITY_TYPE,
@@ -42,22 +43,19 @@ public class IPModEntryClient {
             GlobalTrackedPortal.ENTITY_TYPE,
             WorldWrappingPortal.ENTITY_TYPE,
             VerticalConnectingPortal.ENTITY_TYPE,
-            GeneralBreakablePortal.ENTITY_TYPE
+            GeneralBreakablePortal.ENTITY_TYPE,
+            LoadingIndicatorEntity.entityType
         }).forEach(
-            entityType -> event.registerEntityRenderer(
-                entityType,
+            entityType -> event.register(
+                net.minecraft.client.core.registries.ClientRegistries.ENTITY_RENDERER,
+                net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entityType),
                 // Quasar MC: portal views are drawn by Quasar Meshelium; the entity itself draws nothing.
-                (EntityRendererProvider) net.minecraft.client.renderer.entity.NoopRenderer::new
+                () -> (EntityRendererProvider) net.minecraft.client.renderer.entity.NoopRenderer::new
             )
         );
         
-        event.registerEntityRenderer(
-            LoadingIndicatorEntity.entityType,
-            net.minecraft.client.renderer.entity.NoopRenderer::new
-        );
-        
     }
-
+    
     public void onInitializeClient(IEventBus modEventBus) {
         IPModMainClient.init();
         

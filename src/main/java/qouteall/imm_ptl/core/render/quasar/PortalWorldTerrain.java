@@ -25,7 +25,7 @@ import net.minecraft.client.renderer.chunk.RenderSectionRegion;
 import net.minecraft.client.renderer.chunk.SectionCompiler;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -145,7 +145,9 @@ public final class PortalWorldTerrain {
         }
     }
 
-    private record LayerMesh(GpuBuffer vertices, GpuBuffer indices, IndexType indexType, int indexCount) {}
+    // 26.4: vertices holds the section's face records then its baked-quad table, read by the shader as a texel buffer;
+    // bakedStart is where the table starts, in texels (TERRAIN_VERTEX_TEXEL_FORMAT, RGBA32_UINT = 16 bytes)
+    private record LayerMesh(GpuBuffer vertices, GpuBuffer indices, IndexType indexType, int indexCount, int bakedStart) {}
 
     private record Done(PortalWorldTerrain world, Section section, SectionCompiler.Results results,
                         SectionBufferBuilderPack pack, Throwable error) {}
@@ -727,15 +729,17 @@ public final class PortalWorldTerrain {
                 MeshData.DrawState ds = mesh.drawState();
                 if (ds.vertexCount() == 0 || ds.indexCount() == 0) continue;
                 String label = "quasar_portal_terrain " + s.sx + "," + s.sy + "," + s.sz + " " + e.getKey().label();
-                GpuBuffer vb = device.createBuffer(() -> label, GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST,
+                GpuBuffer vb = device.createBuffer(() -> label, GpuBuffer.USAGE_UNIFORM_TEXEL_BUFFER | GpuBuffer.USAGE_COPY_DST,
                     mesh.vertexBuffer());
+                int bakedStart = ds.vertexCount() / 4 * e.getKey().vertexBufferFaceSize()
+                    / net.minecraft.client.renderer.BindGroupLayouts.TERRAIN_VERTEX_TEXEL_FORMAT.blockSize();
                 GpuBuffer ib = null;
                 ByteBuffer indexBytes = mesh.indexBuffer();
                 if (indexBytes != null) {
                     ib = device.createBuffer(() -> label + " indices", GpuBuffer.USAGE_INDEX | GpuBuffer.USAGE_COPY_DST,
                         indexBytes);
                 }
-                s.layers.put(e.getKey(), new LayerMesh(vb, ib, ib != null ? ds.indexType() : null, ds.indexCount()));
+                s.layers.put(e.getKey(), new LayerMesh(vb, ib, ib != null ? ds.indexType() : null, ds.indexCount(), bakedStart));
             }
             if (!s.layers.isEmpty()) drawable.add(s);
         }
@@ -818,9 +822,10 @@ public final class PortalWorldTerrain {
             Matrix4f modelView = new Matrix4f(virtual.viewRotationMatrix).translate(dx, dy, dz);
 
             Minecraft mc = Minecraft.getInstance();
-            AbstractTexture atlas = mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
-            GpuTextureView atlasView = atlas.getTextureView();
-            GpuSampler atlasSampler = atlas.getSampler() != null ? atlas.getSampler()
+            // 26.4: atlases live in the AtlasManager; its texture is a TextureHandle
+            TextureHandle atlas = mc.getAtlasManager().getAtlasOrThrow(net.minecraft.data.AtlasIds.BLOCKS).getTexture();
+            GpuTextureView atlasView = atlas.textureView();
+            GpuSampler atlasSampler = atlas.sampler() != null ? atlas.sampler()
                 : RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST, true);
             GpuTextureView lightmap = updateLightmap(cam);
             lastLightmap = lightmap;
@@ -833,18 +838,26 @@ public final class PortalWorldTerrain {
             GpuBufferSlice terrainUniform = encoder.transientMemory().uploadGpu(tb, 256, GpuBuffer.USAGE_UNIFORM);
 
             int n = visible.size();
-            ByteBuffer cb = Scratch.large(n * 256);
+            // 26.4: one ChunkSection block per section and layer: the layer's baked-quad table starts at a
+            // different offset in each (BufferStartOffsets = face start, baked-quad start, in texels)
+            int layerCount = ChunkSectionLayer.values().length;
+            ByteBuffer cb = Scratch.large(n * layerCount * 256);
             for (int i = 0; i < n; i++) {
                 Section s = visible.get(i);
-                int o = i * 256;
-                cb.putInt(o, s.sx * 16 - vbx + mbx);
-                cb.putInt(o + 4, s.sy * 16 - vby + mby);
-                cb.putInt(o + 8, s.sz * 16 - vbz + mbz);
-                cb.putFloat(o + 12, 1.0f); // ChunkVisibility: fully faded in
+                for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
+                    int o = (i * layerCount + layer.ordinal()) * 256;
+                    cb.putInt(o, s.sx * 16 - vbx + mbx);
+                    cb.putInt(o + 4, s.sy * 16 - vby + mby);
+                    cb.putInt(o + 8, s.sz * 16 - vbz + mbz);
+                    cb.putFloat(o + 12, 1.0f); // ChunkVisibility: fully faded in
+                    LayerMesh lm = s.layers.get(layer);
+                    cb.putInt(o + 16, 0);
+                    cb.putInt(o + 20, lm == null ? 0 : lm.bakedStart());
+                }
             }
             GpuBufferSlice all = encoder.transientMemory().uploadGpu(cb, 256, GpuBuffer.USAGE_UNIFORM);
-            GpuBufferSlice[] infos = new GpuBufferSlice[n];
-            for (int i = 0; i < n; i++) infos[i] = all.slice((long) i * 256, 16);
+            GpuBufferSlice[] infos = new GpuBufferSlice[n * layerCount];
+            for (int i = 0; i < infos.length; i++) infos[i] = all.slice((long) i * 256, 24);
 
             int maxSequential = 0;
             for (Section s : visible) {
@@ -856,27 +869,33 @@ public final class PortalWorldTerrain {
             GpuBuffer seqBuffer = maxSequential > 0 ? seq.getBuffer(maxSequential) : null;
             IndexType seqType = maxSequential > 0 ? seq.type() : null;
 
-            try (RenderPass pass = encoder.createRenderPass(() -> "Quasar portal terrain " + dimension.identifier(),
+            try (RenderPass pass = encoder.createRenderPass(() -> "Quasar portal terrain " + dimension.identifier(), qouteall.imm_ptl.core.render.quasar.PassLayouts.of(color, depth),
                 color, Optional.empty(), depth, OptionalDouble.empty())) {
                 RenderSystem.bindDefaultUniforms(pass);
                 pass.setUniform("TerrainUniform", terrainUniform);
                 pass.setUniform("Sampler0", atlasView, atlasSampler);
                 pass.setUniform("Sampler2", lightmap, lightSampler);
                 for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
-                    List<RenderPass.Draw<GpuBufferSlice[]>> draws = new ArrayList<>();
                     boolean backToFront = layer.translucent();
+                    boolean pipelineSet = false;
                     for (int k = 0; k < n; k++) {
                         int i = backToFront ? n - 1 - k : k;
                         LayerMesh lm = visible.get(i).layers.get(layer);
                         if (lm == null) continue;
                         if (lm.indices == null && seqBuffer == null) continue;
-                        final int slot = i;
-                        draws.add(new RenderPass.Draw<>(0, lm.vertices, lm.indices, lm.indexType, 0, lm.indexCount, 0,
-                            (arr, up) -> up.setUniform("ChunkSection", arr[slot])));
+                        if (!pipelineSet) {
+                            // 26.4: per-face terrain pipeline (no multidraw, no improved fog, no OIT)
+                            pass.setPipeline(RenderSystem.getCompiledPipeline(
+                                layer.pipeline(false, false, false, false, null, false), pass.activeSubpass()));
+                            pipelineSet = true;
+                        }
+                        // each section has its own buffer, bound as the texel buffer the vertex shader decodes
+                        final int slot = i * layerCount + layer.ordinal();
+                        pass.setUniform("TerrainVertexBuffer", lm.vertices.slice());
+                        pass.setIndexBuffer(lm.indices != null ? lm.indices : seqBuffer, lm.indices != null ? lm.indexType : seqType);
+                        pass.drawMultipleIndexed(List.of(new RenderPass.Draw<GpuBufferSlice[]>(0, lm.indexCount, 0,
+                            (arr, up) -> up.setUniform("ChunkSection", arr[slot]))), List.of("ChunkSection"), infos);
                     }
-                    if (draws.isEmpty()) continue;
-                    pass.setPipeline(RenderSystem.getCompiledPipeline(layer.pipeline(false)));
-                    pass.drawMultipleIndexed(draws, seqBuffer, seqType, List.of("ChunkSection"), infos);
                 }
             }
             lastSections = n;

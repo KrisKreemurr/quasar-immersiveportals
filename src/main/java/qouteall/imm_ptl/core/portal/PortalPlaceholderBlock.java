@@ -7,7 +7,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -51,7 +51,7 @@ public class PortalPlaceholderBlock extends Block {
         Properties.of()
             .setId(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.BLOCK, net.minecraft.resources.Identifier.fromNamespaceAndPath("immersive_portals", "nether_portal_block"))) // Quasar MC: 26.x needs the id before construction
             .noCollision()
-            .sound(SoundType.GLASS)
+            .sound(BlockSoundSets.GLASS)
             .strength(1.0f, 0)
             .noOcclusion()
             .noLootTable()

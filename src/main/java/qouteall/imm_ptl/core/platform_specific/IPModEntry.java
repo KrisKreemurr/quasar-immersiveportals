@@ -30,10 +30,11 @@ public class IPModEntry {
                 registerEvent.register(net.minecraft.core.registries.Registries.TICKET_TYPE, helper -> helper.register(
                         net.minecraft.resources.Identifier.fromNamespaceAndPath("immersive_portals", "imm_ptl"),
                         qouteall.imm_ptl.core.chunk_loading.ImmPtlChunkTickets.TICKET_TYPE)));
-        modEventBus.addListener(EntityRenderersEvent.RegisterRenderers.class, IPModEntryClient::initPortalRenderers);
         modEventBus.addListener(FMLDedicatedServerSetupEvent.class, event -> new IPModEntryDedicatedServer().onInitializeServer());
 
         if (FMLEnvironment.getDist().isClient()) {
+            // 26.4: entity renderers are a client registry (client classes: register on the client only)
+            modEventBus.addListener(net.neoforged.neoforge.registries.RegisterEvent.class, IPModEntryClient::initPortalRenderers);
             new IPModEntryClient().onInitializeClient(modEventBus);
         }
 

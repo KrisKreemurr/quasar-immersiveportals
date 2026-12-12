@@ -74,11 +74,11 @@ public class PortalDebugCommands {
 
         builder.then(Commands
             .literal("isometric_enable")
-            .then(Commands.argument("viewLength", FloatArgumentType.floatArg())
+            .then(Commands.argument("viewLength", net.minecraft.commands.arguments.FloatArgument.floatArg())
                 .executes(context -> {
                     ServerPlayer player = context.getSource().getPlayerOrException();
                     
-                    float viewLength = FloatArgumentType.getFloat(context, "viewLength");
+                    float viewLength = net.minecraft.commands.arguments.FloatArgument.getFloat(context, "viewLength");
                     
                     Validate.isTrue(Math.abs(viewLength) > 0.1);
                     
@@ -132,10 +132,10 @@ public class PortalDebugCommands {
         builder.then(Commands.literal("profile")
             .then(Commands
                 .literal("set_lag_logging_threshold")
-                .requires(serverCommandSource -> serverCommandSource.permissions().hasPermission(Permissions.COMMANDS_OWNER))
-                .then(Commands.argument("ms", IntegerArgumentType.integer())
+                .requires(net.minecraft.commands.Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(Permissions.COMMANDS_OWNER)))
+                .then(Commands.argument("ms", net.minecraft.commands.arguments.IntegerArgument.integer())
                     .executes(context -> {
-                        int ms = IntegerArgumentType.getInteger(context, "ms");
+                        int ms = net.minecraft.commands.arguments.IntegerArgument.getInteger(context, "ms");
                         ActiveProfiler.WARNING_TIME_NANOS = Duration.ofMillis(ms).toNanos();
                         
                         return 0;
@@ -143,7 +143,7 @@ public class PortalDebugCommands {
                 )
             ).then(Commands
                 .literal("gc")
-                .requires(serverCommandSource -> serverCommandSource.permissions().hasPermission(Permissions.COMMANDS_OWNER))
+                .requires(net.minecraft.commands.Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(Permissions.COMMANDS_OWNER)))
                 .executes(context -> {
                     System.gc();
                     
@@ -166,12 +166,12 @@ public class PortalDebugCommands {
         
         builder.then(Commands
             .literal("create_command_stick")
-            .requires(serverCommandSource -> serverCommandSource.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
-            .then(Commands.argument("command", StringArgumentType.string())
+            .requires(net.minecraft.commands.Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
+            .then(Commands.argument("command", net.minecraft.commands.arguments.StringArgument.string())
                 .executes(context -> {
                     PortalCommand.createCommandStickCommandSignal.emit(
                         context.getSource().getPlayerOrException(),
-                        StringArgumentType.getString(context, "command")
+                        net.minecraft.commands.arguments.StringArgument.getString(context, "command")
                     );
                     return 0;
                 })
@@ -180,11 +180,11 @@ public class PortalDebugCommands {
         
         builder.then(Commands
             .literal("accelerate")
-            .requires(PortalCommand::canUsePortalCommand)
+            .requires(net.minecraft.commands.Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS)) // 26.4: only sendable permission checks (creative-mode ease is gone)
             .then(Commands
-                .argument("v", DoubleArgumentType.doubleArg())
+                .argument("v", net.minecraft.commands.arguments.DoubleArgument.doubleArg())
                 .executes(context -> {
-                    double v = DoubleArgumentType.getDouble(context, "v");
+                    double v = net.minecraft.commands.arguments.DoubleArgument.getDouble(context, "v");
                     ServerPlayer player = context.getSource().getPlayer();
                     Vec3 vec = player.getViewVector(1).scale(v / 20.0d);
                     McRemoteProcedureCall.tellClientToInvoke(
@@ -199,7 +199,7 @@ public class PortalDebugCommands {
         
         builder.then(Commands
             .literal("accelerate_along")
-            .requires(PortalCommand::canUsePortalCommand)
+            .requires(net.minecraft.commands.Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS)) // 26.4: only sendable permission checks (creative-mode ease is gone)
             .then(Commands
                 .argument("vec", Vec3Argument.vec3(false))
                 .executes(context -> {
@@ -222,8 +222,8 @@ public class PortalDebugCommands {
         
         builder.then(Commands
             .literal("erase_chunk")
-            .requires(serverCommandSource -> serverCommandSource.permissions().hasPermission(Permissions.COMMANDS_ADMIN))
-            .then(Commands.argument("rChunks", IntegerArgumentType.integer())
+            .requires(net.minecraft.commands.Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(Permissions.COMMANDS_ADMIN)))
+            .then(Commands.argument("rChunks", net.minecraft.commands.arguments.IntegerArgument.integer())
                 .executes(context -> {
                     ServerPlayer player = context.getSource().getPlayerOrException();
                     
@@ -231,14 +231,14 @@ public class PortalDebugCommands {
                     
                     invokeEraseChunk(
                         player.level(), center,
-                        IntegerArgumentType.getInteger(context, "rChunks"),
+                        net.minecraft.commands.arguments.IntegerArgument.getInteger(context, "rChunks"),
                         McHelper.getMinY(player.level()), McHelper.getMaxYExclusive(player.level())
                     );
                     
                     return 0;
                 })
-                .then(Commands.argument("downY", IntegerArgumentType.integer())
-                    .then(Commands.argument("upY", IntegerArgumentType.integer())
+                .then(Commands.argument("downY", net.minecraft.commands.arguments.IntegerArgument.integer())
+                    .then(Commands.argument("upY", net.minecraft.commands.arguments.IntegerArgument.integer())
                         .executes(context -> {
                             
                             ServerPlayer player = context.getSource().getPlayerOrException();
@@ -247,9 +247,9 @@ public class PortalDebugCommands {
                             
                             invokeEraseChunk(
                                 player.level(), center,
-                                IntegerArgumentType.getInteger(context, "rChunks"),
-                                IntegerArgumentType.getInteger(context, "downY"),
-                                IntegerArgumentType.getInteger(context, "upY")
+                                net.minecraft.commands.arguments.IntegerArgument.getInteger(context, "rChunks"),
+                                net.minecraft.commands.arguments.IntegerArgument.getInteger(context, "downY"),
+                                net.minecraft.commands.arguments.IntegerArgument.getInteger(context, "upY")
                             );
                             return 0;
                         })
@@ -260,7 +260,7 @@ public class PortalDebugCommands {
         
         builder.then(Commands
             .literal("report_chunk_loaders")
-            .requires(serverCommandSource -> serverCommandSource.permissions().hasPermission(Permissions.COMMANDS_ADMIN))
+            .requires(net.minecraft.commands.Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(Permissions.COMMANDS_ADMIN)))
             .executes(context -> {
                 ServerPlayer player = context.getSource().getPlayerOrException();
                 ChunkVisibility.foreachBaseChunkLoaders(
@@ -277,7 +277,7 @@ public class PortalDebugCommands {
         
         builder.then(Commands
             .literal("report_server_entities_nearby")
-            .requires(serverCommandSource -> serverCommandSource.permissions().hasPermission(Permissions.COMMANDS_ADMIN))
+            .requires(net.minecraft.commands.Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(Permissions.COMMANDS_ADMIN)))
             .executes(context -> {
                 ServerPlayer player = context.getSource().getPlayerOrException();
                 List<Entity> entities = player.level().getEntitiesOfClass(
@@ -293,7 +293,7 @@ public class PortalDebugCommands {
         
         builder.then(Commands
             .literal("report_loaded_portals")
-            .requires(serverCommandSource -> serverCommandSource.permissions().hasPermission(Permissions.COMMANDS_ADMIN))
+            .requires(net.minecraft.commands.Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(Permissions.COMMANDS_ADMIN)))
             .executes(context -> {
                 CommandSourceStack source = context.getSource();
                 MinecraftServer server = source.getServer();
@@ -314,13 +314,13 @@ public class PortalDebugCommands {
         );
         
         builder.then(Commands.literal("is_chunk_loaded")
-            .requires(serverCommandSource -> serverCommandSource.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+            .requires(net.minecraft.commands.Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
             .then(Commands.argument("dim", DimensionArgument.dimension())
-                .then(Commands.argument("chunkX", IntegerArgumentType.integer())
-                    .then(Commands.argument("chunkZ", IntegerArgumentType.integer())
+                .then(Commands.argument("chunkX", net.minecraft.commands.arguments.IntegerArgument.integer())
+                    .then(Commands.argument("chunkZ", net.minecraft.commands.arguments.IntegerArgument.integer())
                         .executes(context -> {
-                            int chunkX = IntegerArgumentType.getInteger(context, "chunkX");
-                            int chunkZ = IntegerArgumentType.getInteger(context, "chunkZ");
+                            int chunkX = net.minecraft.commands.arguments.IntegerArgument.getInteger(context, "chunkX");
+                            int chunkZ = net.minecraft.commands.arguments.IntegerArgument.getInteger(context, "chunkZ");
                             ServerLevel world = DimensionArgument.getDimension(context, "dim");
                             ServerPlayer player = context.getSource().getPlayerOrException();
                             
@@ -334,7 +334,7 @@ public class PortalDebugCommands {
         );
         
         builder.then(Commands.literal("report_chunk_at")
-            .requires(serverCommandSource -> serverCommandSource.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+            .requires(net.minecraft.commands.Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
             .then(Commands.argument("dim", DimensionArgument.dimension())
                 .then(Commands.argument("pos", BlockPosArgument.blockPos())
                     .executes(context -> {
@@ -376,7 +376,7 @@ public class PortalDebugCommands {
         );
         
         builder.then(Commands.literal("list_portals")
-            .requires(serverCommandSource -> serverCommandSource.permissions().hasPermission(Permissions.COMMANDS_ADMIN))
+            .requires(net.minecraft.commands.Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(Permissions.COMMANDS_ADMIN)))
             .executes(context -> {
                 ServerPlayer player = context.getSource().getPlayerOrException();
                 
@@ -406,7 +406,7 @@ public class PortalDebugCommands {
         );
         
         builder.then(Commands.literal("report_resource_consumption")
-            .requires(serverCommandSource -> serverCommandSource.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+            .requires(net.minecraft.commands.Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
             .executes(context -> {
                 StringBuilder str = new StringBuilder();
                 
@@ -431,7 +431,7 @@ public class PortalDebugCommands {
         // Quasar MC: report_chunk_ticket_stat removed (26.x ticket storage has no per-chunk ticket set accessor here).
 
         builder.then(Commands.literal("report_per_player_chunk_loading")
-            .requires(serverCommandSource -> serverCommandSource.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+            .requires(net.minecraft.commands.Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
             .executes(context -> {
                 List<ServerPlayer> players = MiscHelper.getServer().getPlayerList().getPlayers();
                 for (ServerPlayer player : players) {
@@ -444,7 +444,7 @@ public class PortalDebugCommands {
         );
         
         builder.then(Commands.literal("save_all_chunks")
-            .requires(serverCommandSource -> serverCommandSource.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+            .requires(net.minecraft.commands.Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
             .executes(context -> {
                 MinecraftServer server = context.getSource().getServer();
                 server.saveAllChunks(true, true, false);
@@ -454,7 +454,7 @@ public class PortalDebugCommands {
         
         builder.then(Commands
             .literal("simplify_portal_mesh")
-            .requires(serverCommandSource -> serverCommandSource.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+            .requires(net.minecraft.commands.Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
             .executes(context -> PortalCommand.processPortalTargetedCommand(context, portal -> {
                 PortalShape portalShape = portal.getPortalShape();
                 
@@ -467,7 +467,7 @@ public class PortalDebugCommands {
 
 
 //        builder.then(Commands.literal("save_all_chunks_offthread")
-//            .requires(serverCommandSource -> serverCommandSource.hasPermission(2))
+//            .requires(net.minecraft.commands.Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS))
 //            .executes(context -> {
 //                MinecraftServer server = context.getSource().getServer();
 //
@@ -481,7 +481,7 @@ public class PortalDebugCommands {
 //        );
 
 //        builder.then(Commands.literal("report_chunk_level_stat")
-//            .requires(serverCommandSource -> serverCommandSource.hasPermission(2))
+//            .requires(net.minecraft.commands.Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS))
 //            .executes(context -> {
 //                ServerLevel world = context.getSource().getLevel();
 //                Iterable<ChunkHolder> chunkHolders = ((IEChunkMap_Accessor) world.getChunkSource().chunkMap).ip_getChunks();
@@ -522,7 +522,7 @@ public class PortalDebugCommands {
         
         builder.then(Commands
             .literal("check_biome_registry")
-            .requires(serverCommandSource -> serverCommandSource.permissions().hasPermission(Permissions.COMMANDS_ADMIN))
+            .requires(net.minecraft.commands.Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(Permissions.COMMANDS_ADMIN)))
             .executes(context -> {
                 RegistryAccess.Frozen registryAccess = MiscHelper.getServer().registryAccess();
                 Registry<Biome> biomes = registryAccess.lookupOrThrow(Registries.BIOME);
@@ -545,7 +545,7 @@ public class PortalDebugCommands {
 
 //        builder.then(Commands
 //            .literal("print_biome_list")
-//            .requires(serverCommandSource -> serverCommandSource.hasPermission(3))
+//            .requires(net.minecraft.commands.Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_ADMINS))
 //            .executes(context -> {
 //                Registry<Biome> biomes = MiscHelper.getServer().registryAccess().registryOrThrow(Registries.BIOME);
 //
@@ -564,7 +564,7 @@ public class PortalDebugCommands {
 
 //        builder.then(Commands
 //            .literal("print_generator_config")
-//            .requires(serverCommandSource -> serverCommandSource.hasPermission(3))
+//            .requires(net.minecraft.commands.Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_ADMINS))
 //            .executes(context -> {
 //                MiscHelper.getServer().getAllLevels().forEach(world -> {
 //                    ChunkGenerator generator = world.getChunkSource().getGenerator();

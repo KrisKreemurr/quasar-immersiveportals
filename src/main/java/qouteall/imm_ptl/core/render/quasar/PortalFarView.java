@@ -11,14 +11,14 @@ import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PolygonMode;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.AddressMode;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
@@ -202,9 +202,9 @@ public final class PortalFarView {
                 vb.flip();
                 GpuBufferSlice uniforms = encoder.transientMemory().uploadGpu(ub, 256, GpuBuffer.USAGE_UNIFORM);
                 GpuBufferSlice vertices = encoder.transientMemory().uploadGpu(vb, 16, GpuBuffer.USAGE_VERTEX);
-                try (RenderPass pass = encoder.createRenderPass(() -> "Quasar portal far terrain", color, Optional.empty(),
+                try (RenderPass pass = encoder.createRenderPass(() -> "Quasar portal far terrain", qouteall.imm_ptl.core.render.quasar.PassLayouts.of(color, depth), color, Optional.empty(),
                     depth, OptionalDouble.empty())) {
-                    pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+                    pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()));
                     for (int f = 0; f < 6; f++) {
                         pass.setUniform("C" + f, colors[f], sampler);
                         pass.setUniform("D" + f, depths[f], sampler);
@@ -237,7 +237,7 @@ public final class PortalFarView {
             .withCull(false)
             .withPolygonMode(PolygonMode.FILL)
             .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true))
-            .withColorTargetState(new ColorTargetState(Optional.empty(), GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_ALL))
+            .withColorTargetState(new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_ALL))
             .withVertexBinding(0, VertexFormat.builder(0).addAttribute("Position", GpuFormat.RGB32_FLOAT).build())
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             .build();

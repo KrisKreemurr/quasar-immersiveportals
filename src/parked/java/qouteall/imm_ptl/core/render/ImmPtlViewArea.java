@@ -169,7 +169,7 @@ public class ImmPtlViewArea extends ViewArea {
 
     public RenderSection provideBuiltChunkByChunkPos(int cx, int cy, int cz) {
         Column column = provideColumn(ChunkPos.asLong(cx, cz));
-        int offsetChunkY = Mth.clamp(
+        int offsetChunkY = Math.clamp(
                 cy - McHelper.getMinSectionY(level), 0, McHelper.getYSectionNumber(level) - 1
         );
         return column.sections[offsetChunkY];

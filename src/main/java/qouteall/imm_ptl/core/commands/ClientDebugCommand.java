@@ -80,15 +80,15 @@ public class ClientDebugCommand {
     ) {
         LiteralArgumentBuilder<CommandSourceStack> builder = Commands
             .literal("imm_ptl_client_debug")
-            .requires(commandSource -> true)
+            .requires(net.minecraft.commands.Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_ALL))
             .then(Commands
                 .literal("set_max_portal_layer")
                 .then(Commands
                     .argument(
-                        "argMaxPortalLayer", IntegerArgumentType.integer()
+                        "argMaxPortalLayer", net.minecraft.commands.arguments.IntegerArgument.integer()
                     )
                     .executes(context -> setMaxPortalLayer(
-                        IntegerArgumentType.getInteger(context, "argMaxPortalLayer")
+                        net.minecraft.commands.arguments.IntegerArgument.getInteger(context, "argMaxPortalLayer")
                     ))
                 )
             );
@@ -103,11 +103,11 @@ public class ClientDebugCommand {
             .literal("is_client_chunk_loaded")
             .then(Commands
                 .argument(
-                    "chunkX", IntegerArgumentType.integer()
+                    "chunkX", net.minecraft.commands.arguments.IntegerArgument.integer()
                 )
                 .then(Commands
                     .argument(
-                        "chunkZ", IntegerArgumentType.integer()
+                        "chunkZ", net.minecraft.commands.arguments.IntegerArgument.integer()
                     )
                     .executes(
                         ClientDebugCommand::isClientChunkLoaded
@@ -422,9 +422,9 @@ public class ClientDebugCommand {
         builder.then(Commands
             .literal("disable_warning_for")
             .then(Commands
-                .argument("warningKey", StringArgumentType.string())
+                .argument("warningKey", net.minecraft.commands.arguments.StringArgument.string())
                 .executes(context -> {
-                    disableWarningFor(StringArgumentType.getString(context, "warningKey"));
+                    disableWarningFor(net.minecraft.commands.arguments.StringArgument.getString(context, "warningKey"));
                     context.getSource().sendSystemMessage(Component.translatable("imm_ptl.warning_disabled"));
                     return 0;
                 })
@@ -471,15 +471,15 @@ public class ClientDebugCommand {
         if (O_O.isDevEnv()) {
             builder.then(Commands
                 .literal("tp_on_client_side")
-                .then(Commands.argument("dim_id", StringArgumentType.string())
-                    .then(Commands.argument("x", DoubleArgumentType.doubleArg())
-                        .then(Commands.argument("y", DoubleArgumentType.doubleArg())
-                            .then(Commands.argument("z", DoubleArgumentType.doubleArg())
+                .then(Commands.argument("dim_id", net.minecraft.commands.arguments.StringArgument.string())
+                    .then(Commands.argument("x", net.minecraft.commands.arguments.DoubleArgument.doubleArg())
+                        .then(Commands.argument("y", net.minecraft.commands.arguments.DoubleArgument.doubleArg())
+                            .then(Commands.argument("z", net.minecraft.commands.arguments.DoubleArgument.doubleArg())
                                 .executes(context -> {
-                                    String dimId = StringArgumentType.getString(context, "dim_id");
-                                    double x = DoubleArgumentType.getDouble(context, "x");
-                                    double y = DoubleArgumentType.getDouble(context, "y");
-                                    double z = DoubleArgumentType.getDouble(context, "z");
+                                    String dimId = net.minecraft.commands.arguments.StringArgument.getString(context, "dim_id");
+                                    double x = net.minecraft.commands.arguments.DoubleArgument.getDouble(context, "x");
+                                    double y = net.minecraft.commands.arguments.DoubleArgument.getDouble(context, "y");
+                                    double z = net.minecraft.commands.arguments.DoubleArgument.getDouble(context, "z");
 
                                     ResourceKey<Level> dimKey = ResourceKey.create(
                                         Registries.DIMENSION,
@@ -512,9 +512,9 @@ public class ClientDebugCommand {
         builder.then(Commands
             .literal("force_main_thread_chunk_rebuild")
             .then(Commands
-                .argument("frameCount", IntegerArgumentType.integer(0, 10000))
+                .argument("frameCount", net.minecraft.commands.arguments.IntegerArgument.integer(0, 10000))
                 .executes(context -> {
-                    int frameCount = IntegerArgumentType.getInteger(context, "frameCount");
+                    int frameCount = net.minecraft.commands.arguments.IntegerArgument.getInteger(context, "frameCount");
                     ForceMainThreadRebuild.forceMainThreadRebuildFor(frameCount);
                     return 0;
                 })
@@ -708,9 +708,9 @@ public class ClientDebugCommand {
     ) {
         builder.then(Commands
             .literal("set_cursor_alignment")
-            .then(Commands.argument("alignment", IntegerArgumentType.integer(0))
+            .then(Commands.argument("alignment", net.minecraft.commands.arguments.IntegerArgument.integer(0))
                 .executes(context -> {
-                    int alignment = IntegerArgumentType.getInteger(context, "alignment");
+                    int alignment = net.minecraft.commands.arguments.IntegerArgument.getInteger(context, "alignment");
                     
                     IPConfig config = IPConfig.getConfig();
                     config.portalWandCursorAlignment = alignment;
@@ -756,8 +756,8 @@ public class ClientDebugCommand {
     }
     
     private static int isClientChunkLoaded(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        int chunkX = IntegerArgumentType.getInteger(context, "chunkX");
-        int chunkZ = IntegerArgumentType.getInteger(context, "chunkZ");
+        int chunkX = net.minecraft.commands.arguments.IntegerArgument.getInteger(context, "chunkX");
+        int chunkZ = net.minecraft.commands.arguments.IntegerArgument.getInteger(context, "chunkZ");
         RemoteCallables.reportClientChunkLoadStatus(Minecraft.getInstance().level.dimension(), chunkX, chunkZ);
         return 0;
     }

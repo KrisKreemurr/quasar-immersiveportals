@@ -95,8 +95,7 @@ public class Portal extends Entity implements
                 MobCategory.MISC
             ).fireImmune()
             .clientTrackingRange(96)
-            .updateInterval(20)
-            .setShouldReceiveVelocityUpdates(true);
+            .updateInterval(20); // 26.4: velocity updates are no longer a builder option
 
         builder.dimensions = new EntityDimensions(1, 1, .85f, EntityAttachments.createDefault(1, 1), true);
 
@@ -1137,8 +1136,8 @@ public class Portal extends Entity implements
     
     public Vec3 getPointInPlaneLocalClamped(double xInPlane, double yInPlane) {
         return getPointInPlaneLocal(
-            Mth.clamp(xInPlane, -width / 2, width / 2),
-            Mth.clamp(yInPlane, -height / 2, height / 2)
+            Math.clamp(xInPlane, -width / 2, width / 2),
+            Math.clamp(yInPlane, -height / 2, height / 2)
         );
     }
     
@@ -1304,8 +1303,8 @@ public class Portal extends Entity implements
         double yInPlane = offset.dot(axisH);
         double xInPlane = offset.dot(axisW);
         
-        xInPlane = Mth.clamp(xInPlane, -width / 2, width / 2);
-        yInPlane = Mth.clamp(yInPlane, -height / 2, height / 2);
+        xInPlane = Math.clamp(xInPlane, -width / 2, width / 2);
+        yInPlane = Math.clamp(yInPlane, -height / 2, height / 2);
         
         return originPos.add(
             axisW.scale(xInPlane)

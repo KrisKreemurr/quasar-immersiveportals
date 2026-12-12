@@ -16,14 +16,14 @@ import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PolygonMode;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.AddressMode;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -330,8 +330,7 @@ public final class PortalViewRenderer {
                 .withPolygonMode(PolygonMode.FILL)
                 .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
                 .withColorTargetState(new ColorTargetState(
-                    Optional.of(com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT), GpuFormat.RGBA8_UNORM,
-                    ColorTargetState.WRITE_ALL))
+                    Optional.of(com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT), ColorTargetState.WRITE_ALL))
                 .withVertexBinding(0, VertexFormat.builder(0).addAttribute("Position", GpuFormat.RGB32_FLOAT).build())
                 .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
                 .build();
@@ -352,9 +351,9 @@ public final class PortalViewRenderer {
             if (pictureViewProj != null) pictureViewProj.get(144, ub);
             GpuBufferSlice vertices = encoder.transientMemory().uploadGpu(vb, 16, GpuBuffer.USAGE_VERTEX);
             GpuBufferSlice uniforms = encoder.transientMemory().uploadGpu(ub, 256, GpuBuffer.USAGE_UNIFORM);
-            try (RenderPass pass = encoder.createRenderPass(() -> "quasar crossing hold",
+            try (RenderPass pass = encoder.createRenderPass(() -> "quasar crossing hold", qouteall.imm_ptl.core.render.quasar.PassLayouts.of(mainColor, mainDepth),
                 mainColor, Optional.empty(), mainDepth, OptionalDouble.empty())) {
-                pass.setPipeline(RenderSystem.getCompiledPipeline(holdPipeline));
+                pass.setPipeline(RenderSystem.getCompiledPipeline(holdPipeline, pass.activeSubpass()));
                 pass.setUniform("PortalColor", picture, sampler);
                 bindAtlas(pass);
                 pass.setUniform("PortalUniforms", uniforms);
@@ -1063,9 +1062,9 @@ public final class PortalViewRenderer {
             GpuBufferSlice vertices = encoder.transientMemory().uploadGpu(vb, 16, GpuBuffer.USAGE_VERTEX);
             GpuBufferSlice uniforms = encoder.transientMemory().uploadGpu(ub, 256, GpuBuffer.USAGE_UNIFORM);
 
-            try (RenderPass pass = encoder.createRenderPass(() -> "quasar portal composite",
+            try (RenderPass pass = encoder.createRenderPass(() -> "quasar portal composite", qouteall.imm_ptl.core.render.quasar.PassLayouts.of(mainColor, mainDepth),
                 mainColor, Optional.empty(), mainDepth, OptionalDouble.empty())) {
-                pass.setPipeline(RenderSystem.getCompiledPipeline(compositePipeline));
+                pass.setPipeline(RenderSystem.getCompiledPipeline(compositePipeline, pass.activeSubpass()));
                 pass.setUniform("PortalColor", t.colorView, sampler);
                 bindAtlas(pass);
                 pass.setUniform("PortalUniforms", uniforms);
@@ -1188,8 +1187,7 @@ public final class PortalViewRenderer {
                 .withPolygonMode(PolygonMode.FILL)
                 .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true))
                 .withColorTargetState(new ColorTargetState(
-                    Optional.of(com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT), GpuFormat.RGBA8_UNORM,
-                    ColorTargetState.WRITE_ALL))
+                    Optional.of(com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT), ColorTargetState.WRITE_ALL))
                 .withVertexBinding(0, VertexFormat.builder(0)
                     .addAttribute("Position", GpuFormat.RGB32_FLOAT)
                     .addAttribute("UV0", GpuFormat.RG32_FLOAT).build())
@@ -1217,9 +1215,9 @@ public final class PortalViewRenderer {
             ub.putFloat(80, opacity);
             GpuBufferSlice vertices = encoder.transientMemory().uploadGpu(vb, 20, GpuBuffer.USAGE_VERTEX);
             GpuBufferSlice uniforms = encoder.transientMemory().uploadGpu(ub, 256, GpuBuffer.USAGE_UNIFORM);
-            try (RenderPass pass = encoder.createRenderPass(() -> "quasar portal swirl",
+            try (RenderPass pass = encoder.createRenderPass(() -> "quasar portal swirl", qouteall.imm_ptl.core.render.quasar.PassLayouts.of(color, depth),
                 color, Optional.empty(), depth, OptionalDouble.empty())) {
-                pass.setPipeline(RenderSystem.getCompiledPipeline(swirlPipeline));
+                pass.setPipeline(RenderSystem.getCompiledPipeline(swirlPipeline, pass.activeSubpass()));
                 bindAtlas(pass);
                 pass.setUniform("SwirlUniforms", uniforms);
                 pass.setVertexBuffer(0, vertices);
@@ -1328,9 +1326,10 @@ public final class PortalViewRenderer {
     }
 
     private static void bindAtlas(RenderPass pass) {
-        net.minecraft.client.renderer.texture.AbstractTexture atlas = Minecraft.getInstance().getTextureManager()
-            .getTexture(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
-        pass.setUniform("BlockAtlas", atlas.getTextureView(), sampler);
+        // 26.4: atlases live in the AtlasManager
+        net.minecraft.client.renderer.texture.TextureHandle atlas = Minecraft.getInstance().getAtlasManager()
+            .getAtlasOrThrow(net.minecraft.data.AtlasIds.BLOCKS).getTexture();
+        pass.setUniform("BlockAtlas", atlas.textureView(), sampler);
     }
 
     private static void putVec(ByteBuffer b, Vec3 v) {
@@ -1354,8 +1353,7 @@ public final class PortalViewRenderer {
             .withPolygonMode(PolygonMode.FILL)
             // 26.x is reverse-Z: nearer = larger; write the surface's depth so later passes are hidden behind it
             .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true))
-            .withColorTargetState(new ColorTargetState(Optional.empty(), GpuFormat.RGBA8_UNORM,
-                ColorTargetState.WRITE_ALL))
+            .withColorTargetState(new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_ALL))
             .withVertexBinding(0, VertexFormat.builder(0).addAttribute("Position", GpuFormat.RGB32_FLOAT).build())
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             .build();

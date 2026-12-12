@@ -65,7 +65,12 @@ public final class PortalSky {
         overrideDepth = depth;
         try {
             modelView.set(virtual.viewRotationMatrix);
-            mc.levelRenderer.skyRenderer().render(RenderSystem.getShaderFog(), sky);
+            // 26.4: the caller opens the sky pass, so it opens straight on the portal view's image
+            try (com.mojang.renderpearl.api.commands.RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+                    () -> "Quasar portal sky", PassLayouts.of(color, depth), color, java.util.Optional.empty(), depth, java.util.OptionalDouble.empty())) {
+                RenderSystem.bindDefaultUniforms(pass);
+                mc.levelRenderer.skyRenderer().render(sky, pass, background(state.cameraRenderState));
+            }
             return true;
         }
         catch (Throwable t) {

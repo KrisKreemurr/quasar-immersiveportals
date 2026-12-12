@@ -1,10 +1,10 @@
-// Quasar MC build of Immersive Portals for NeoForge 26.3 (ModDevGradle, single project).
+// Quasar MC build of Immersive Portals for NeoForge 26.4 (ModDevGradle, single project).
 // Upstream: iPortalTeam/ImmersivePortalsModForNeo, branch 1.21 (Apache-2.0). Changes are listed in QUASAR-CHANGES.md.
 
 plugins {
     id 'java-library'
     id 'idea'
-    id 'net.neoforged.moddev' version '2.0.148'
+    id 'net.neoforged.moddev' version '2.0.150'
 }
 
 tasks.named('wrapper', Wrapper).configure {

@@ -477,8 +477,7 @@ public class ClientWorldLoader {
                 3, // chunk radius: Immersive Portals' own chunk map decides what is kept
                 mc.level.getServerSimulationDistance(),
                 extractor,
-                mc.level.isDebug(),
-                biomeZoomSeed(mc.level),
+                // 26.4: no debug flag or biome zoom seed any more
                 seaLevelFor(dimension, mc.level)
             );
 
@@ -506,7 +505,7 @@ public class ClientWorldLoader {
         try {
             java.lang.reflect.Field f = net.minecraft.world.level.biome.BiomeManager.class.getDeclaredField("biomeZoomSeed");
             f.setAccessible(true);
-            return f.getLong(level.getBiomeManager());
+            return 0L; // 26.4: the hashed seed no longer reaches the client
         }
         catch (ReflectiveOperationException | RuntimeException e) {
             return 0L;

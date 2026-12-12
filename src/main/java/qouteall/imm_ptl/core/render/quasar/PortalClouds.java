@@ -78,7 +78,7 @@ public final class PortalClouds {
         overrideInfo = info; // the portal camera's projection is already set by PortalViewRenderer
         try {
             modelView.set(virtual.viewRotationMatrix);
-            try (RenderPass pass = encoder.createRenderPass(() -> "Quasar portal clouds", color, Optional.empty(),
+            try (RenderPass pass = encoder.createRenderPass(() -> "Quasar portal clouds", qouteall.imm_ptl.core.render.quasar.PassLayouts.of(color, depth), color, Optional.empty(),
                 depth, OptionalDouble.empty())) {
                 clouds.render(status, pass);
             }

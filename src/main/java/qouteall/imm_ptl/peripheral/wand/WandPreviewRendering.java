@@ -20,7 +20,7 @@ public final class WandPreviewRendering {
     public static void init() {
         NeoForge.EVENT_BUS.addListener(WandPreviewRendering::onFrame);
         // the wand's on-screen instructions
-        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderGuiEvent.Post e) ->
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderHudEvent.Post e) ->
             qouteall.q_misc_util.CustomTextOverlay.render(e.getGuiGraphics()));
         // left click with the wand (was a mixin into Minecraft.startAttack): wand action instead of attacking
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered e) -> {

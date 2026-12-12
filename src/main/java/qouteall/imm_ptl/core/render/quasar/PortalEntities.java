@@ -420,7 +420,7 @@ public final class PortalEntities {
             try {
                 modelView.set(virtual.viewRotationMatrix);
                 FeatureRenderDispatcher.PreparedFrame frame = dispatcher.prepareFrame(storage);
-                try (RenderPass pass = encoder.createRenderPass(() -> "Quasar portal entities", color, Optional.empty(),
+                try (RenderPass pass = encoder.createRenderPass(() -> "Quasar portal entities", qouteall.imm_ptl.core.render.quasar.PassLayouts.of(color, depth), color, Optional.empty(),
                     depth, OptionalDouble.empty())) {
                     RenderSystem.bindDefaultUniforms(pass);
                     frame.executeSolid(pass);

@@ -73,7 +73,6 @@
     "client.accessor.IEClientLevel_Accessor",
     "client.accessor.IEClientLevelData",
     "client.accessor.IELevelRenderer_QuasarSky",
-    "client.MixinSkyRenderer_QuasarPortal",
     "client.MixinCloudRenderer_QuasarPortal",
     "client.accessor.IECloudRenderer_Quasar",
     "client.collisions.MixinLocalPlayer",

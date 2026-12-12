@@ -24,24 +24,24 @@ public final class PortalTuneCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("quasarportals")
             .executes(c -> show())
-            .then(Commands.literal("update").then(Commands.argument("frames", IntegerArgumentType.integer(1, 8))
+            .then(Commands.literal("update").then(Commands.argument("frames", net.minecraft.commands.arguments.IntegerArgument.integer(1, 8))
                 .executes(c -> {
-                    PortalViewRenderer.maxUpdateEvery = IntegerArgumentType.getInteger(c, "frames");
+                    PortalViewRenderer.maxUpdateEvery = net.minecraft.commands.arguments.IntegerArgument.getInteger(c, "frames");
                     return show();
                 })))
-            .then(Commands.literal("res").then(Commands.argument("scale", FloatArgumentType.floatArg(0.1f, 1.0f))
+            .then(Commands.literal("res").then(Commands.argument("scale", net.minecraft.commands.arguments.FloatArgument.floatArg(0.1f, 1.0f))
                 .executes(c -> {
-                    PortalViewRenderer.resolutionScale = FloatArgumentType.getFloat(c, "scale");
+                    PortalViewRenderer.resolutionScale = net.minecraft.commands.arguments.FloatArgument.getFloat(c, "scale");
                     return show();
                 })))
-            .then(Commands.literal("distance").then(Commands.argument("chunks", IntegerArgumentType.integer(0, 64))
+            .then(Commands.literal("distance").then(Commands.argument("chunks", net.minecraft.commands.arguments.IntegerArgument.integer(0, 64))
                 .executes(c -> {
-                    PortalViewRenderer.renderDistance = IntegerArgumentType.getInteger(c, "chunks");
+                    PortalViewRenderer.renderDistance = net.minecraft.commands.arguments.IntegerArgument.getInteger(c, "chunks");
                     return show();
                 })))
-            .then(Commands.literal("live").then(Commands.argument("portals", IntegerArgumentType.integer(0, PortalViewRenderer.MAX_PORTALS))
+            .then(Commands.literal("live").then(Commands.argument("portals", net.minecraft.commands.arguments.IntegerArgument.integer(0, PortalViewRenderer.MAX_PORTALS))
                 .executes(c -> {
-                    PortalViewRenderer.liveLimit = IntegerArgumentType.getInteger(c, "portals");
+                    PortalViewRenderer.liveLimit = net.minecraft.commands.arguments.IntegerArgument.getInteger(c, "portals");
                     return show();
                 }))));
     }

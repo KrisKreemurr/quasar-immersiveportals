@@ -12,7 +12,7 @@ import java.util.TreeMap;
 
 /**
  * Multi-line on-screen hints (the portal wand's instructions). Quasar MC: restored for 26.x - drawn from
- * NeoForge's RenderGuiEvent.Post (see {@code WandPreviewRendering}) with {@link GuiGraphicsExtractor#text}.
+ * NeoForge's RenderHudEvent.Post (see {@code WandPreviewRendering}) with {@link GuiGraphicsExtractor#text}.
  */
 public class CustomTextOverlay {
     
