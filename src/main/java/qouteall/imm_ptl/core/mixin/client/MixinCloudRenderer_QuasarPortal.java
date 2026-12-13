@@ -15,7 +15,7 @@ import qouteall.imm_ptl.core.render.quasar.PortalClouds;
  */
 @Mixin(CloudRenderer.class)
 public class MixinCloudRenderer_QuasarPortal {
-    @Redirect(method = "render(Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;)V",
+    @Redirect(method = "render(Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/blaze3d/pipeline/RenderPipeline;)V",
         at = @At(value = "INVOKE",
             target = "Lcom/mojang/renderpearl/api/commands/RenderPass;setUniform(Ljava/lang/String;Lcom/mojang/renderpearl/api/buffers/GpuBuffer;)V"))
     private void ip_portalCloudInfo(RenderPass pass, String name, GpuBuffer buffer) {
