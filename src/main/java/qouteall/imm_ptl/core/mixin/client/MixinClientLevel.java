@@ -111,7 +111,7 @@ public abstract class MixinClientLevel implements IEClientWorld {
     void onConstructed(
         ClientPacketListener clientPacketListener, ClientLevel.ClientLevelData clientLevelData,
         ResourceKey resourceKey, Holder holder, int loadDistance, int j,
-        net.minecraft.client.renderer.extract.LevelExtractor levelExtractor, boolean bl, long l, int seaLevel, CallbackInfo ci
+        net.minecraft.client.renderer.extract.LevelExtractor levelExtractor, int seaLevel, CallbackInfo ci
     ) {
         ClientLevel clientWorld = (ClientLevel) (Object) this;
         ClientChunkCache myClientChunkManager =
