@@ -50,7 +50,14 @@ public class IPModEntryClient {
                 net.minecraft.client.core.registries.ClientRegistries.ENTITY_RENDERER,
                 net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entityType),
                 // Quasar MC: portal views are drawn by Quasar Meshelium; the entity itself draws nothing.
-                () -> (EntityRendererProvider) net.minecraft.client.renderer.entity.NoopRenderer::new
+                // Each type needs its own provider object: the registry rejects a value registered twice,
+                // and a method reference made in this loop would be one shared object.
+                () -> new EntityRendererProvider() {
+                    @Override
+                    public net.minecraft.client.renderer.entity.EntityRenderer create(EntityRendererProvider.Context context) {
+                        return new net.minecraft.client.renderer.entity.NoopRenderer(context);
+                    }
+                }
             )
         );
         
