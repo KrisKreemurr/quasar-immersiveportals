@@ -362,7 +362,7 @@ public final class PortalEntities {
             }
             EntityRenderDispatcher erd = mc.getEntityRenderDispatcher();
             Vec3 cam = virtual.pos;
-            double maxDist = PortalSettings.entityDistance * 16.0;
+            double maxDist = effectiveEntityChunks() * 16.0;
             double maxDist2 = maxDist * maxDist;
             SubmitNodeStorage storage = new SubmitNodeStorage();
             PoseStack pose = new PoseStack();
@@ -460,7 +460,7 @@ public final class PortalEntities {
         if (!PortalSettings.blockEntities) return 0;
         net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher bed =
             mc.levelRenderer.blockEntityRenderDispatcher();
-        int radius = Math.max(1, PortalSettings.entityDistance);
+        int radius = Math.max(1, effectiveEntityChunks());
         int ccx = net.minecraft.util.Mth.floor(cam.x) >> 4, ccz = net.minecraft.util.Mth.floor(cam.z) >> 4;
         int n = 0;
         bed.prepare(cam);
@@ -522,5 +522,15 @@ public final class PortalEntities {
         } finally {
             mc.options.setCameraType(type);
         }
+    }
+
+    /**
+     * entity-range-1: entities past the portal's terrain distance stand in fog with no ground under them and never
+     * show, yet were extracted and built for every redraw; their range is the smaller of the two distances.
+     */
+    static int effectiveEntityChunks() {
+        int terrain = PortalViewRenderer.renderDistance;
+        int entities = PortalSettings.entityDistance;
+        return terrain > 0 ? Math.max(1, Math.min(entities, terrain)) : entities;
     }
 }
