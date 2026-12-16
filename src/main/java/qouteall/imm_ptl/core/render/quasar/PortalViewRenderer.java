@@ -579,7 +579,9 @@ public final class PortalViewRenderer {
             // move it slides against the frame around it; far/small ones keep the cheaper rate
             boolean close = portal.getDistanceToNearestPointInPortal(main.pos) < 16.0
                 || (rect[2] - rect[0]) * (rect[3] - rect[1]) / 4f > 0.05f;
-            boolean update = through || close || !t.valid || t.portalId != portal.getId()
+            long nowNs = System.nanoTime();
+            boolean update = through || !t.valid || t.portalId != portal.getId()
+                || (close && nowNs - t.drawnAt >= CLOSE_REDRAW_NS)
                 || (viewFrame + i) % updateEvery == 0;
             if (!through && isHidden(portal)) {
                 // behind something: no redraw. Keep pasting its last picture (depth-tested, so invisible while it
@@ -703,6 +705,7 @@ public final class PortalViewRenderer {
                 frameTerrainNs += System.nanoTime() - tt;
                 t.portalId = portal.getId();
                 t.valid = drawn;
+                t.drawnAt = System.nanoTime();
                 t.mirrored = lastMirrored;
                 if (!drawn) continue;
             }
@@ -1373,7 +1376,16 @@ public final class PortalViewRenderer {
         int portalId = Integer.MIN_VALUE;
         boolean valid;
         boolean mirrored;
+        /** close-refresh-1: when its picture was last drawn */
+        long drawnAt;
     }
+
+    /**
+     * close-refresh-1: near or big portals redraw at most this often (not every frame). At 300+ fps every-frame
+     * redraws of 4 portals were most of the portal cost; at 120/s a picture is at most 8 ms old, and a camera through
+     * or crossing the portal still redraws every frame.
+     */
+    private static final long CLOSE_REDRAW_NS = 1_000_000_000L / Math.max(30, Integer.getInteger("quasarportals.closeRefreshHz", 120));
 
     private static Target target(int slot, GpuDevice device, int w, int h) {
         Target t = targets[slot];

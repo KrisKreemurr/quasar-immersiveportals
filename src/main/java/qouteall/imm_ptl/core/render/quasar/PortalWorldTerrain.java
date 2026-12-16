@@ -921,9 +921,14 @@ public final class PortalWorldTerrain {
         return lastLightmap;
     }
 
+    /** lightmap-once-1: the frame this world's lightmap was last rendered (several portals into one world share it) */
+    private long lightmapFrame = Long.MIN_VALUE;
+
     private GpuTextureView updateLightmap(Vec3 cam) {
         Minecraft mc = Minecraft.getInstance();
         try {
+            if (lightmap != null && lightmapFrame == frame) return lightmap.getTextureView();
+            lightmapFrame = frame;
             if (lightmap == null) lightmap = new net.minecraft.client.renderer.Lightmap();
             var attrs = level.environmentAttributes();
             net.minecraft.client.renderer.state.LightmapRenderState st = lightState;
