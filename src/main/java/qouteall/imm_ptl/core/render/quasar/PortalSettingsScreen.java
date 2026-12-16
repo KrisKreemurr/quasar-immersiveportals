@@ -72,6 +72,11 @@ public class PortalSettingsScreen extends Screen {
             pageToggle("occlusion", "short.occlusion", () -> PortalSettings.occlusion,
                 () -> PortalSettings.occlusion = !PortalSettings.occlusion));
         small.accept(
+            pageSlider("close_rate", "short.close_rate", 30, 240, 10,
+                () -> PortalViewRenderer.closeRefreshHz, v -> PortalViewRenderer.closeRefreshHz = v,
+                v -> Component.translatable("quasar_portals.options.short.close_rate.value", v)),
+            null);
+        small.accept(
             pageToggle("outlines", "short.outlines", () -> PortalPlaceholderOutline.enabled,
                 () -> PortalPlaceholderOutline.enabled = !PortalPlaceholderOutline.enabled),
             pageSlider("swirl", "short.swirl", 0, 100, 5,
@@ -162,6 +167,9 @@ public class PortalSettingsScreen extends Screen {
         rows.addChild(slider("min_rate", 20, 240, 10,
             () -> PortalViewRenderer.minUpdatesPerSecond, v -> PortalViewRenderer.minUpdatesPerSecond = v,
             v -> Component.translatable("quasar_portals.options.min_rate.value", v)));
+        rows.addChild(slider("close_rate", 30, 240, 10,
+            () -> PortalViewRenderer.closeRefreshHz, v -> PortalViewRenderer.closeRefreshHz = v,
+            v -> Component.translatable("quasar_portals.options.close_rate.value", v)));
         rows.addChild(slider("resolution", 10, 100, 5,
             PortalSettings::resolutionPercent, v -> PortalViewRenderer.resolutionScale = v / 100f,
             v -> Component.literal(v + "%")));

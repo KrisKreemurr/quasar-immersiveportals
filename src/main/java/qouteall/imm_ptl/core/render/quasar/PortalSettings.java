@@ -14,7 +14,7 @@ public final class PortalSettings {
     private static final Logger LOGGER = LogUtils.getLogger();
     
     public static final int DEFAULT_LIVE = 3, DEFAULT_DISTANCE = 8, DEFAULT_RES = 50,
-        DEFAULT_UPDATE_EVERY = 4, DEFAULT_MIN_RATE = 60;
+        DEFAULT_UPDATE_EVERY = 4, DEFAULT_MIN_RATE = 60, DEFAULT_CLOSE_RATE = 120;
     
     /** clouds through portals (Video Settings → Portals → Clouds Through Portals) */
     public static volatile boolean clouds = true;
@@ -55,6 +55,7 @@ public final class PortalSettings {
             PortalViewRenderer.resolutionScale = clamp(p, "resolutionPercent", DEFAULT_RES, 10, 100) / 100f;
             PortalViewRenderer.maxUpdateEvery = clamp(p, "maxUpdateEvery", DEFAULT_UPDATE_EVERY, 1, 8);
             PortalViewRenderer.minUpdatesPerSecond = clamp(p, "minUpdatesPerSecond", DEFAULT_MIN_RATE, 20, 240);
+            PortalViewRenderer.closeRefreshHz = clamp(p, "closeRefreshHz", DEFAULT_CLOSE_RATE, 30, 240);
             farResolution = clamp(p, "farResolution", DEFAULT_FAR_RESOLUTION, 64, 1024);
             farTerrain = !"false".equalsIgnoreCase(p.getProperty("farTerrain", "true").trim());
             occlusion = !"false".equalsIgnoreCase(p.getProperty("hideBehindWalls", "true").trim());
@@ -81,6 +82,7 @@ public final class PortalSettings {
         p.setProperty("resolutionPercent", Integer.toString(resolutionPercent()));
         p.setProperty("maxUpdateEvery", Integer.toString(PortalViewRenderer.maxUpdateEvery));
         p.setProperty("minUpdatesPerSecond", Integer.toString(PortalViewRenderer.minUpdatesPerSecond));
+        p.setProperty("closeRefreshHz", Integer.toString(PortalViewRenderer.closeRefreshHz));
         p.setProperty("farResolution", Integer.toString(farResolution));
         p.setProperty("farTerrain", Boolean.toString(farTerrain));
         p.setProperty("hideBehindWalls", Boolean.toString(occlusion));
@@ -114,6 +116,7 @@ public final class PortalSettings {
         PortalViewRenderer.resolutionScale = DEFAULT_RES / 100f;
         PortalViewRenderer.maxUpdateEvery = DEFAULT_UPDATE_EVERY;
         PortalViewRenderer.minUpdatesPerSecond = DEFAULT_MIN_RATE;
+        PortalViewRenderer.closeRefreshHz = DEFAULT_CLOSE_RATE;
         PortalPlaceholderOutline.enabled = true;
         PortalViewRenderer.swirlPercent = PortalViewRenderer.DEFAULT_SWIRL_PERCENT;
         clouds = true;

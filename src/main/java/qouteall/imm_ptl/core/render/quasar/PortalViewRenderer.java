@@ -581,7 +581,7 @@ public final class PortalViewRenderer {
                 || (rect[2] - rect[0]) * (rect[3] - rect[1]) / 4f > 0.05f;
             long nowNs = System.nanoTime();
             boolean update = through || !t.valid || t.portalId != portal.getId()
-                || (close && nowNs - t.drawnAt >= CLOSE_REDRAW_NS)
+                || (close && nowNs - t.drawnAt >= 1_000_000_000L / Math.max(30, closeRefreshHz))
                 || (viewFrame + i) % updateEvery == 0;
             if (!through && isHidden(portal)) {
                 // behind something: no redraw. Keep pasting its last picture (depth-tested, so invisible while it
@@ -1385,7 +1385,7 @@ public final class PortalViewRenderer {
      * redraws of 4 portals were most of the portal cost; at 120/s a picture is at most 8 ms old, and a camera through
      * or crossing the portal still redraws every frame.
      */
-    private static final long CLOSE_REDRAW_NS = 1_000_000_000L / Math.max(30, Integer.getInteger("quasarportals.closeRefreshHz", 120));
+    static volatile int closeRefreshHz = 120;
 
     private static Target target(int slot, GpuDevice device, int w, int h) {
         Target t = targets[slot];
